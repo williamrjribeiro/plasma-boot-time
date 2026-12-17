@@ -10,32 +10,32 @@ import org.kde.kirigami as Kirigami
 KCM.SimpleKCM {
   property alias cfg_showHistory: showHistory.checked
   property alias cfg_historySize: historySize.value
-  property alias cfg_showParallel: showParallel.checked
-  property alias cfg_parallelRange: parallelRange.currentIndex
-  property alias cfg_parallelMinMs: parallelMinMs.value
+  property alias cfg_showServices: showServices.checked
+  property alias cfg_serviceRange: serviceRange.currentIndex
+  property alias cfg_serviceMinMs: serviceMinMs.value
   property string cfg_history
 
   Kirigami.FormLayout {
     QQC2.CheckBox {
-      id: showParallel
+      id: showServices
       Kirigami.FormData.label: i18nc("@label:checkbox group", "Services:")
-      text: i18nc("@option:check", "Show services starting in parallel")
+      text: i18nc("@option:check", "Show service start times")
     }
 
     QQC2.ComboBox {
-      id: parallelRange
+      id: serviceRange
       Kirigami.FormData.label: i18nc("@label:listbox", "Time span:")
-      enabled: showParallel.checked
+      enabled: showServices.checked
       model: [
-        i18nc("@item:inlistbox time span of the parallel chart", "Until the login screen"),
-        i18nc("@item:inlistbox time span of the parallel chart", "Until all services finished")
+        i18nc("@item:inlistbox time span of the service chart", "Until the login screen"),
+        i18nc("@item:inlistbox time span of the service chart", "Until all services finished")
       ]
     }
 
     QQC2.SpinBox {
-      id: parallelMinMs
+      id: serviceMinMs
       Kirigami.FormData.label: i18nc("@label:spinbox", "Hide services shorter than:")
-      enabled: showParallel.checked
+      enabled: showServices.checked
       from: 0
       to: 2000
       stepSize: 10
@@ -45,7 +45,7 @@ KCM.SimpleKCM {
 
     QQC2.Label {
       Layout.fillWidth: true
-      enabled: showParallel.checked
+      enabled: showServices.checked
       text: i18n("Services that held up the boot are always shown.")
       font: Kirigami.Theme.smallFont
       wrapMode: Text.WordWrap

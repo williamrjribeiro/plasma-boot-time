@@ -125,12 +125,12 @@ ColumnLayout {
     opacity: 0.8
   }
 
-  ParallelChart {
+  ServiceWaterfall {
     Layout.fillWidth: true
     Layout.topMargin: Kirigami.Units.smallSpacing
-    visible: Plasmoid.configuration.showParallel && !!full.report && full.report.finished
+    visible: Plasmoid.configuration.showServices && !!full.report && full.report.finished
     report: full.report
-    parallel: root.parallel
+    services: root.services
   }
 
   // History: one thin bar per boot, all on one scale, newest first.

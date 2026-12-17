@@ -92,7 +92,7 @@ function computeReport(kv) {
         loginMs: hasDm ? usToMs(beforeKernel + dmTs) : null,
         totalMs: finishTs > 0 ? usToMs(beforeKernel + finishTs) : null,
         // Stage boundaries counted from the moment the kernel started, in ms.
-        // The parallel startup chart uses the same clock.
+        // The service waterfall uses the same clock.
         marks: {
             initrd: initrdTs > 0 ? usToMs(initrdTs) : null,
             userspace: usToMs(userspace),
@@ -183,14 +183,14 @@ function isDark(r, g, b) {
 }
 
 // ---------------------------------------------------------------------------
-// Parallel startup: which services ran at the same time.
+// Service waterfall: when each service started and how long it took.
 //
 // "systemd-analyze plot --json=short" lists every unit with the moment it
 // started activating and the moment it became active (microseconds since the
 // kernel started). "systemd-analyze critical-chain" names the units that,
 // one after another, held up the login screen (or the default target when
 // there is no display manager). Both are read-only and need no root.
-var PARALLEL_COMMAND =
+var SERVICES_COMMAND =
     "systemd-analyze plot --json=short --no-legend || exit 1; echo;"
     + " if systemctl -q is-active display-manager.service;"
     + " then systemd-analyze critical-chain --no-pager display-manager.service;"
@@ -203,7 +203,7 @@ var UNIT_TYPES = /\.(service|mount|swap|socket|automount)$/;
 var CRITICAL_ONLY_TYPES = /\.device$/;
 
 // Returns { ok, units: [{ name, startMs, endMs }], chain: [unit names] }.
-function parseParallel(text) {
+function parseServices(text) {
     var lines = String(text || "").split("\n");
     var list = null;
     var rest = 0;
@@ -253,102 +253,61 @@ function unitLabel(name) {
     });
 }
 
-// Lays the units out in lanes like a flame graph turned into a timeline:
-// lane 0 holds the critical chain, one block after another; every other
-// unit goes into the lowest lane where it does not overlap a neighbour, so
-// the chart's height shows how much ran at once.
-//   opts.endMs - right edge of the chart (startup finished)
-//   opts.minMs - hide non-critical units shorter than this
-//   opts.gapMs - empty space kept between blocks in one lane
-// Returns { bars: [{ name, label, startMs, endMs, ms, critical, lane }], lanes }.
-function buildTimeline(parsed, opts) {
+// Rows for the waterfall chart, one per unit, in the order they started
+// (like the Network tab of browser developer tools).
+//   opts.endMs - right edge of the chart: the login screen or startup finished
+//   opts.minMs - hide units shorter than this, unless they are on the critical chain
+// Returns [{ name, label, startMs, endMs, ms, critical }].
+function buildWaterfall(parsed, opts) {
     var endMs = opts.endMs;
     var minMs = opts.minMs || 0;
-    var gapMs = opts.gapMs || 0;
     var critical = {};
     for (var c = 0; c < parsed.chain.length; c++) {
         critical[parsed.chain[c]] = true;
     }
-    var chosen = [];
+    var rows = [];
     for (var i = 0; i < parsed.units.length; i++) {
         var u = parsed.units[i];
         var isCritical = critical[u.name] === true;
         var drawable = UNIT_TYPES.test(u.name) || (isCritical && CRITICAL_ONLY_TYPES.test(u.name));
-        if (!drawable || u.startMs >= endMs) {
-            continue;
-        }
         var ms = u.endMs - u.startMs;
-        if (!isCritical && ms < minMs) {
+        // Zero-length chain links (sockets, for example) only add empty rows.
+        if (!drawable || u.startMs >= endMs || ms < 1 || (!isCritical && ms < minMs)) {
             continue;
         }
-        chosen.push({
+        rows.push({
             name: u.name,
             label: unitLabel(u.name),
             startMs: u.startMs,
             endMs: Math.min(u.endMs, endMs),
             ms: Math.round(ms),
-            critical: isCritical,
-            lane: 0
+            critical: isCritical
         });
     }
-    chosen.sort(function (a, b) {
-        return a.critical !== b.critical ? (a.critical ? -1 : 1) : a.startMs - b.startMs;
+    rows.sort(function (a, b) {
+        return a.startMs - b.startMs || a.endMs - b.endMs;
     });
-    var firstFree = chosen.length > 0 && chosen[0].critical ? 1 : 0;
-    var laneEnds = [];
-    for (var j = 0; j < chosen.length; j++) {
-        var bar = chosen[j];
-        var lane = 0;
-        if (!bar.critical) {
-            lane = firstFree;
-            while (lane < laneEnds.length && laneEnds[lane] + gapMs > bar.startMs) {
-                lane++;
-            }
-        }
-        while (laneEnds.length <= lane) {
-            laneEnds.push(-Infinity);
-        }
-        laneEnds[lane] = Math.max(laneEnds[lane], bar.endMs, bar.startMs + gapMs);
-        bar.lane = lane;
-    }
-    return { bars: chosen, lanes: laneEnds.length };
+    return rows;
 }
 
-// Boot stage a moment belongs to (ms since the kernel started), so a block
-// can wear the color of its stage. Uses report.marks.
-function stageAt(ms, marks) {
-    if (marks.initrd !== null && ms < marks.initrd) {
-        return "kernel";
+// Round tick marks for a time axis from fromMs to toMs drawn widthPx wide,
+// at least minGapPx apart. Returns the tick times in ms.
+function axisTicks(fromMs, toMs, widthPx, minGapPx) {
+    var span = toMs - fromMs;
+    if (!(span > 0) || !(widthPx > 0)) {
+        return [];
     }
-    if (ms < marks.userspace) {
-        return marks.initrd !== null ? "initrd" : "kernel";
-    }
-    if (marks.login === null || ms < marks.login) {
-        return "system";
-    }
-    return "after";
-}
-
-// The n longest bars, critical or not, longest first.
-function longest(bars, critical, n) {
-    var out = bars.filter(function (b) { return b.critical === critical && b.ms > 0; });
-    out.sort(function (a, b) { return b.ms - a.ms; });
-    return out.slice(0, n);
-}
-
-// Picks whichever of two theme text colors reads better on a block color.
-// Colors are { r, g, b } with 0..1 channels (Qt colors qualify).
-function readableOn(fill, inkA, inkB) {
-    function lum(c) {
-        function ch(v) {
-            return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    var steps = [100, 200, 500, 1000, 2000, 5000, 10000, 20000, 30000, 60000];
+    var step = steps[steps.length - 1];
+    for (var i = 0; i < steps.length; i++) {
+        if (steps[i] * widthPx / span >= minGapPx) {
+            step = steps[i];
+            break;
         }
-        return 0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b);
     }
-    function contrast(a, b) {
-        var la = lum(a);
-        var lb = lum(b);
-        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    var ticks = [];
+    for (var t = Math.ceil(fromMs / step) * step; t <= toMs; t += step) {
+        ticks.push(t);
     }
-    return contrast(fill, inkA) >= contrast(fill, inkB) ? inkA : inkB;
+    return ticks;
 }

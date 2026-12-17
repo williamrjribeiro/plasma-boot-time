@@ -9,7 +9,7 @@ const source = readFileSync(new URL("../package/contents/code/boottime.js", impo
     .replace(/^\.pragma library\s*$/m, "");
 const names = ["COMMAND", "STAGES", "PALETTE_LIGHT", "PALETTE_DARK", "parseKeyValues", "computeReport",
     "visibleSegments", "sumMs", "historyEntry", "parseHistory", "mergeHistory", "entrySegments", "loginSegments", "MAX_HISTORY", "isDark",
-    "PARALLEL_COMMAND", "parseParallel", "buildTimeline", "unitLabel", "stageAt", "longest", "readableOn"];
+    "SERVICES_COMMAND", "parseServices", "buildWaterfall", "axisTicks", "unitLabel"];
 const BT = new Function(`${source}\nreturn { ${names.join(", ")} };`)();
 
 // Real output captured on a Garuda boot (GRUB, dracut initrd, Plasma Login).
@@ -120,10 +120,10 @@ test("history rows stop at the login screen when there was one", () => {
 });
 
 // Real "systemd-analyze plot --json=short" + "critical-chain" output from the same boot as SAMPLE.
-const PARALLEL = readFileSync(new URL("./parallel-sample.txt", import.meta.url), "utf8");
+const SERVICES = readFileSync(new URL("./services-sample.txt", import.meta.url), "utf8");
 
-test("parallel: reads unit timings and the critical chain", () => {
-    const p = BT.parseParallel(PARALLEL);
+test("services: reads unit timings and the critical chain", () => {
+    const p = BT.parseServices(SERVICES);
     assert.equal(p.ok, true);
     assert.equal(p.units.length, 350);
     assert.equal(p.chain[0], "plasmalogin.service");
@@ -134,59 +134,60 @@ test("parallel: reads unit timings and the critical chain", () => {
     assert.ok(Math.abs(nm.endMs - nm.startMs - 228.7) < 1);
 });
 
-test("parallel: broken output is reported, not thrown", () => {
-    assert.equal(BT.parseParallel("").ok, false);
-    assert.equal(BT.parseParallel("Bootup is not yet finished").ok, false);
-    assert.equal(BT.parseParallel("[{broken").ok, false);
+test("services: broken output is reported, not thrown", () => {
+    assert.equal(BT.parseServices("").ok, false);
+    assert.equal(BT.parseServices("Bootup is not yet finished").ok, false);
+    assert.equal(BT.parseServices("[{broken").ok, false);
 });
 
-test("parallel: critical chain in lane 0, others never overlap in a lane", () => {
+test("waterfall: one row per service in start order, cut at the end of the chart", () => {
     const report = BT.computeReport(BT.parseKeyValues(SAMPLE));
-    const t = BT.buildTimeline(BT.parseParallel(PARALLEL), { endMs: report.marks.login, minMs: 50, gapMs: 10 });
-    const critical = t.bars.filter((b) => b.critical);
-    assert.ok(critical.length >= 5);
-    assert.ok(critical.every((b) => b.lane === 0));
-    assert.ok(t.bars.filter((b) => !b.critical).every((b) => b.lane > 0));
-    // Short units are hidden unless they are on the chain.
-    assert.ok(t.bars.every((b) => b.critical || b.ms >= 50));
-    assert.ok(critical.some((b) => b.ms < 50));
-    // Nothing starts after the end of the chart, nothing is drawn past it.
-    assert.ok(t.bars.every((b) => b.startMs < report.marks.login && b.endMs <= report.marks.login));
-    // No targets, slices or scopes; devices only when critical.
-    assert.ok(t.bars.every((b) => !/\.(target|slice|scope)$/.test(b.name)));
-    assert.ok(t.bars.every((b) => b.critical || !b.name.endsWith(".device")));
-    for (let lane = 1; lane < t.lanes; lane++) {
-        const row = t.bars.filter((b) => b.lane === lane).sort((a, b) => a.startMs - b.startMs);
-        for (let i = 1; i < row.length; i++) {
-            assert.ok(row[i].startMs >= row[i - 1].endMs + 10, `lane ${lane} overlaps`);
-        }
+    const rows = BT.buildWaterfall(BT.parseServices(SERVICES), { endMs: report.marks.login, minMs: 150 });
+    for (let i = 1; i < rows.length; i++) {
+        assert.ok(rows[i].startMs >= rows[i - 1].startMs, "sorted by start");
     }
+    assert.ok(rows.every((r) => r.startMs < report.marks.login && r.endMs <= report.marks.login));
+    // Short services are hidden unless they are on the critical chain; empty links never show.
+    assert.ok(rows.every((r) => r.critical || r.ms >= 150));
+    assert.ok(rows.some((r) => r.critical && r.ms < 150));
+    assert.ok(rows.every((r) => r.ms >= 1));
+    assert.ok(!rows.some((r) => r.name === "dbus.socket"));
+    // No targets, slices or scopes; devices only when critical.
+    assert.ok(rows.every((r) => !/\.(target|slice|scope)$/.test(r.name)));
+    assert.ok(rows.every((r) => r.critical || !r.name.endsWith(".device")));
+    const names = rows.filter((r) => r.critical).map((r) => r.label);
+    assert.deepEqual(names, ["dev-nvme0n1p2.device", "var-log.mount", "systemd-journal-flush", "systemd-tmpfiles-setup",
+        "systemd-update-utmp", "dbus-broker", "NetworkManager", "systemd-user-sessions", "plasmalogin"]);
+    assert.equal(rows.length, 19);
 });
 
-test("parallel: without a chain, lanes start at 0", () => {
-    const p = BT.parseParallel(PARALLEL);
-    const t = BT.buildTimeline({ ...p, chain: [] }, { endMs: 8357, minMs: 100, gapMs: 10 });
-    assert.ok(t.bars.some((b) => b.lane === 0));
-    assert.ok(t.bars.every((b) => !b.critical));
+test("waterfall: the full span adds the services that started after the login screen", () => {
+    const report = BT.computeReport(BT.parseKeyValues(SAMPLE));
+    const parsed = BT.parseServices(SERVICES);
+    const toLogin = BT.buildWaterfall(parsed, { endMs: report.marks.login, minMs: 150 });
+    const toFinish = BT.buildWaterfall(parsed, { endMs: report.marks.finish, minMs: 150 });
+    assert.ok(toFinish.length > toLogin.length);
+    const cooler = toFinish.find((r) => r.label === "coolercontrold");
+    assert.ok(cooler && cooler.ms > 4000 && !cooler.critical);
 });
 
-test("parallel: stages, labels, ranking and readable text", () => {
-    const marks = BT.computeReport(BT.parseKeyValues(SAMPLE)).marks;
-    assert.deepEqual(marks, { initrd: 950, userspace: 2266, login: 4212, finish: 8357 });
-    assert.equal(BT.stageAt(100, marks), "kernel");
-    assert.equal(BT.stageAt(1500, marks), "initrd");
-    assert.equal(BT.stageAt(3000, marks), "system");
-    assert.equal(BT.stageAt(5000, marks), "after");
+test("axis ticks: round steps, far enough apart", () => {
+    assert.deepEqual(BT.axisTicks(5900, 8900, 300, 60), [6000, 7000, 8000]);
+    assert.deepEqual(BT.axisTicks(5900, 8900, 600, 60), [6000, 6500, 7000, 7500, 8000, 8500]);
+    assert.deepEqual(BT.axisTicks(0, 0, 300, 40), []);
+    assert.deepEqual(BT.axisTicks(0, 1000, 0, 40), []);
+});
+
+test("unit labels drop .service and decode systemd escapes", () => {
     assert.equal(BT.unitLabel("systemd-fsck@dev-disk-by\\x2duuid-CDAD\\x2d2659.service"), "systemd-fsck@dev-disk-by-uuid-CDAD-2659");
     assert.equal(BT.unitLabel("mnt-1tb.mount"), "mnt-1tb.mount");
-    const bars = [{ critical: true, ms: 5 }, { critical: true, ms: 50 }, { critical: false, ms: 500 }];
-    assert.deepEqual(BT.longest(bars, true, 1), [bars[1]]);
-    const white = { r: 1, g: 1, b: 1 };
-    const black = { r: 0, g: 0, b: 0 };
-    assert.equal(BT.readableOn({ r: 0.95, g: 0.65, b: 0 }, white, black), black);
-    assert.equal(BT.readableOn({ r: 0.1, g: 0.1, b: 0.3 }, white, black), white);
 });
 
-test("the parallel command only reads data", () => {
-    assert.doesNotMatch(BT.PARALLEL_COMMAND, /sudo|pkexec|\brm\b|>\s*\/(?!dev\/null)/);
+test("report marks use the kernel clock", () => {
+    const marks = BT.computeReport(BT.parseKeyValues(SAMPLE)).marks;
+    assert.deepEqual(marks, { initrd: 950, userspace: 2266, login: 4212, finish: 8357 });
+});
+
+test("the services command only reads data", () => {
+    assert.doesNotMatch(BT.SERVICES_COMMAND, /sudo|pkexec|\brm\b|>\s*\/(?!dev\/null)/);
 });
