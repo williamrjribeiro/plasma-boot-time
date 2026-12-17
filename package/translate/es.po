@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: Boot Time 0.1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/williamrjribeiro/plasma-boot-time/"
 "issues\n"
-"POT-Creation-Date: 2026-12-17 18:01+0000\n"
+"POT-Creation-Date: 2026-12-17 20:07+0000\n"
 "PO-Revision-Date: 2026-12-17 14:00+0000\n"
 "Last-Translator: Boot Time contributors\n"
 "Language-Team: Spanish\n"
@@ -117,9 +117,9 @@ msgstr "Todos los servicios terminaron de iniciarse tras %1."
 
 #: contents/ui/FullView.qml
 msgid "Time to login screen, last boot"
-msgid_plural "Time to login screen, last %1 boots"
+msgid_plural "Time to login screen, last %1 boots, slowest first"
 msgstr[0] "Tiempo hasta la pantalla de inicio de sesión, último arranque"
-msgstr[1] "Tiempo hasta la pantalla de inicio de sesión, últimos %1 arranques"
+msgstr[1] "Tiempo hasta la pantalla de inicio de sesión, últimos %1 arranques, de la más lenta a la más rápida"
 
 #: contents/ui/FullView.qml
 msgctxt "@info:tooltip stage name and duration"
@@ -215,7 +215,8 @@ msgstr "Tiempo"
 #: contents/ui/ServiceWaterfall.qml
 msgctxt "@info accessible row: unit, start, duration"
 msgid "%1, started at %2, took %3, held up the login screen"
-msgstr "%1, se inició a los %2, tardó %3, retrasó la pantalla de inicio de sesión"
+msgstr ""
+"%1, se inició a los %2, tardó %3, retrasó la pantalla de inicio de sesión"
 
 #: contents/ui/ServiceWaterfall.qml
 msgctxt "@info accessible row: unit, start, duration"
@@ -253,5 +254,6 @@ msgstr "Pantalla de inicio de sesión (%1)"
 
 #: contents/ui/ServiceWaterfall.qml
 msgid "Services shorter than %1 are hidden unless they held up the boot."
-
-msgstr "Los servicios de menos de %1 se ocultan, salvo que hayan retrasado el arranque."
+msgstr ""
+"Los servicios de menos de %1 se ocultan, salvo que hayan retrasado el "
+"arranque."

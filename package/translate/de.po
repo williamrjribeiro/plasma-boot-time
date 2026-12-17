@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: Boot Time 0.1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/williamrjribeiro/plasma-boot-time/"
 "issues\n"
-"POT-Creation-Date: 2026-12-17 18:01+0000\n"
+"POT-Creation-Date: 2026-12-17 20:07+0000\n"
 "PO-Revision-Date: 2026-12-17 14:00+0000\n"
 "Last-Translator: Boot Time contributors\n"
 "Language-Team: German\n"
@@ -117,9 +117,9 @@ msgstr "Alle Dienste waren nach %1 gestartet."
 
 #: contents/ui/FullView.qml
 msgid "Time to login screen, last boot"
-msgid_plural "Time to login screen, last %1 boots"
+msgid_plural "Time to login screen, last %1 boots, slowest first"
 msgstr[0] "Zeit bis zum Anmeldebildschirm, letzter Start"
-msgstr[1] "Zeit bis zum Anmeldebildschirm, letzte %1 Starts"
+msgstr[1] "Zeit bis zum Anmeldebildschirm, letzte %1 Starts, langsamste zuerst"
 
 #: contents/ui/FullView.qml
 msgctxt "@info:tooltip stage name and duration"
@@ -253,5 +253,5 @@ msgstr "Anmeldebildschirm (%1)"
 
 #: contents/ui/ServiceWaterfall.qml
 msgid "Services shorter than %1 are hidden unless they held up the boot."
-
-msgstr "Dienste unter %1 werden ausgeblendet, außer sie haben den Start aufgehalten."
+msgstr ""
+"Dienste unter %1 werden ausgeblendet, außer sie haben den Start aufgehalten."

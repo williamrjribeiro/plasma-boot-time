@@ -23,8 +23,9 @@ PlasmoidItem {
   property bool servicesFailed: false
   property int servicesRetries: 0
   readonly property bool wantServices: Plasmoid.configuration.showServices
-  readonly property var history: BootTime.parseHistory(Plasmoid.configuration.history)
-    .slice(0, Plasmoid.configuration.historySize)
+  // The latest boots (as many as the settings ask for), slowest first.
+  readonly property var history: BootTime.slowestBoots(BootTime.parseHistory(Plasmoid.configuration.history)
+    .slice(0, Plasmoid.configuration.historySize))
 
   // Chart colors follow the active Plasma theme: a separate validated set
   // for light and dark backgrounds. All text uses the theme's own colors.

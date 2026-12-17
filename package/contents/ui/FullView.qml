@@ -14,7 +14,8 @@ ColumnLayout {
   id: full
 
   readonly property var report: root.report
-  readonly property var parts: report ? BootTime.visibleSegments(report.segments) : []
+  // Every chart lists the slowest part first: bars left to right, rows top to bottom.
+  readonly property var parts: report ? BootTime.slowestFirst(BootTime.visibleSegments(report.segments)) : []
   readonly property bool showHistory: Plasmoid.configuration.showHistory && root.history.length > 1
   readonly property real historyScale: {
     let max = 0;
@@ -142,7 +143,8 @@ ColumnLayout {
 
     Kirigami.Heading {
       level: 5
-      text: i18np("Time to login screen, last boot", "Time to login screen, last %1 boots", root.history.length)
+      text: i18np("Time to login screen, last boot", "Time to login screen, last %1 boots, slowest first",
+                 root.history.length)
       Layout.fillWidth: true
       wrapMode: Text.WordWrap
     }
@@ -176,7 +178,7 @@ ColumnLayout {
           Layout.column: 1
           Layout.fillWidth: true
           Layout.alignment: Qt.AlignVCenter
-          parts: BootTime.visibleSegments(BootTime.loginSegments(modelData))
+          parts: BootTime.slowestFirst(BootTime.visibleSegments(BootTime.loginSegments(modelData)))
           colors: root.stageColors
           scaleMs: full.historyScale
           barHeight: 8
@@ -193,8 +195,7 @@ ColumnLayout {
           Layout.row: index
           Layout.column: 2
           Layout.alignment: Qt.AlignRight
-          text: root.seconds(modelData.loginMs !== null && modelData.loginMs !== undefined
-                             ? modelData.loginMs : BootTime.sumMs(BootTime.entrySegments(modelData)))
+          text: root.seconds(BootTime.entryLoginMs(modelData))
           font.pointSize: Kirigami.Theme.smallFont.pointSize
           // Tabular figures keep the column of numbers aligned.
           font.features: { "tnum": 1 }

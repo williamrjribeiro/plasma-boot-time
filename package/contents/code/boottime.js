@@ -112,6 +112,27 @@ function visibleSegments(segments) {
     return out;
 }
 
+// Same parts, slowest first. Each part keeps its slot, so its color follows
+// the stage, not the position. Ties keep the boot order.
+function slowestFirst(parts) {
+    return parts.slice().sort(function (a, b) {
+        return b.ms - a.ms || a.slot - b.slot;
+    });
+}
+
+// Time to the login screen of a history entry, or its whole startup when
+// there was no login screen.
+function entryLoginMs(entry) {
+    return entry.loginMs !== null && entry.loginMs !== undefined ? entry.loginMs : sumMs(entrySegments(entry));
+}
+
+// History entries, slowest boot first; ties keep the newest first.
+function slowestBoots(list) {
+    return list.slice().sort(function (a, b) {
+        return entryLoginMs(b) - entryLoginMs(a) || (b.epoch || 0) - (a.epoch || 0);
+    });
+}
+
 function sumMs(segments) {
     var total = 0;
     for (var i = 0; i < segments.length; i++) {
@@ -253,11 +274,12 @@ function unitLabel(name) {
     });
 }
 
-// Rows for the waterfall chart, one per unit, in the order they started
-// (like the Network tab of browser developer tools).
+// Rows for the waterfall chart, one per unit, slowest first (like the
+// Network tab of browser developer tools sorted by its Time column).
 //   opts.endMs - right edge of the chart: the login screen or startup finished
 //   opts.minMs - hide units shorter than this, unless they are on the critical chain
-// Returns [{ name, label, startMs, endMs, ms, critical }].
+// Returns [{ name, label, startMs, endMs, ms, critical, clipped }], where
+// clipped means the unit was still starting at the right edge of the chart.
 function buildWaterfall(parsed, opts) {
     var endMs = opts.endMs;
     var minMs = opts.minMs || 0;
@@ -281,11 +303,13 @@ function buildWaterfall(parsed, opts) {
             startMs: u.startMs,
             endMs: Math.min(u.endMs, endMs),
             ms: Math.round(ms),
-            critical: isCritical
+            critical: isCritical,
+            // 1 ms of slack: the chart edge is rounded to whole milliseconds.
+            clipped: u.endMs > endMs + 1
         });
     }
     rows.sort(function (a, b) {
-        return a.startMs - b.startMs || a.endMs - b.endMs;
+        return b.ms - a.ms || a.startMs - b.startMs;
     });
     return rows;
 }

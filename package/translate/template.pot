@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Boot Time 0.2.0\n"
 "Report-Msgid-Bugs-To: https://github.com/williamrjribeiro/plasma-boot-time/issues\n"
-"POT-Creation-Date: 2026-12-17 18:01+0000\n"
+"POT-Creation-Date: 2026-12-17 20:07+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -117,7 +117,7 @@ msgstr ""
 
 #: contents/ui/FullView.qml
 msgid "Time to login screen, last boot"
-msgid_plural "Time to login screen, last %1 boots"
+msgid_plural "Time to login screen, last %1 boots, slowest first"
 msgstr[0] ""
 msgstr[1] ""
 

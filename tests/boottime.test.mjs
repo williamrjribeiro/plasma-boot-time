@@ -9,7 +9,8 @@ const source = readFileSync(new URL("../package/contents/code/boottime.js", impo
     .replace(/^\.pragma library\s*$/m, "");
 const names = ["COMMAND", "STAGES", "PALETTE_LIGHT", "PALETTE_DARK", "parseKeyValues", "computeReport",
     "visibleSegments", "sumMs", "historyEntry", "parseHistory", "mergeHistory", "entrySegments", "loginSegments", "MAX_HISTORY", "isDark",
-    "SERVICES_COMMAND", "parseServices", "buildWaterfall", "axisTicks", "unitLabel"];
+    "SERVICES_COMMAND", "parseServices", "buildWaterfall", "axisTicks", "unitLabel",
+    "slowestFirst", "slowestBoots", "entryLoginMs"];
 const BT = new Function(`${source}\nreturn { ${names.join(", ")} };`)();
 
 // Real output captured on a Garuda boot (GRUB, dracut initrd, Plasma Login).
@@ -140,12 +141,16 @@ test("services: broken output is reported, not thrown", () => {
     assert.equal(BT.parseServices("[{broken").ok, false);
 });
 
-test("waterfall: one row per service in start order, cut at the end of the chart", () => {
+test("waterfall: one row per service, slowest first, cut at the end of the chart", () => {
     const report = BT.computeReport(BT.parseKeyValues(SAMPLE));
     const rows = BT.buildWaterfall(BT.parseServices(SERVICES), { endMs: report.marks.login, minMs: 150 });
     for (let i = 1; i < rows.length; i++) {
-        assert.ok(rows[i].startMs >= rows[i - 1].startMs, "sorted by start");
+        assert.ok(rows[i].ms <= rows[i - 1].ms, "sorted by duration, slowest first");
     }
+    assert.equal(rows[0].label, "coolercontrold");
+    assert.equal(rows[0].clipped, true, "still starting at the login screen");
+    assert.equal(rows.find((r) => r.label === "NetworkManager").clipped, false);
+    assert.equal(rows.find((r) => r.label === "plasmalogin").clipped, false, "the login screen itself ends at the edge");
     assert.ok(rows.every((r) => r.startMs < report.marks.login && r.endMs <= report.marks.login));
     // Short services are hidden unless they are on the critical chain; empty links never show.
     assert.ok(rows.every((r) => r.critical || r.ms >= 150));
@@ -156,8 +161,8 @@ test("waterfall: one row per service in start order, cut at the end of the chart
     assert.ok(rows.every((r) => !/\.(target|slice|scope)$/.test(r.name)));
     assert.ok(rows.every((r) => r.critical || !r.name.endsWith(".device")));
     const names = rows.filter((r) => r.critical).map((r) => r.label);
-    assert.deepEqual(names, ["dev-nvme0n1p2.device", "var-log.mount", "systemd-journal-flush", "systemd-tmpfiles-setup",
-        "systemd-update-utmp", "dbus-broker", "NetworkManager", "systemd-user-sessions", "plasmalogin"]);
+    assert.deepEqual(names, ["dev-nvme0n1p2.device", "NetworkManager", "systemd-journal-flush", "systemd-tmpfiles-setup",
+        "plasmalogin", "dbus-broker", "systemd-update-utmp", "var-log.mount", "systemd-user-sessions"]);
     assert.equal(rows.length, 19);
 });
 
@@ -190,4 +195,21 @@ test("report marks use the kernel clock", () => {
 
 test("the services command only reads data", () => {
     assert.doesNotMatch(BT.SERVICES_COMMAND, /sudo|pkexec|\brm\b|>\s*\/(?!dev\/null)/);
+});
+
+test("stages and boots sort slowest first, keeping their colors", () => {
+    const r = BT.computeReport(BT.parseKeyValues(SAMPLE));
+    const sorted = BT.slowestFirst(BT.visibleSegments(r.segments));
+    assert.deepEqual(sorted.map((p) => p.key), ["after", "firmware", "system", "initrd", "loader", "kernel"]);
+    assert.equal(sorted[0].slot, BT.STAGES.indexOf("after"));
+    // Ties keep the boot order.
+    assert.deepEqual(BT.slowestFirst([{ key: "b", ms: 5, slot: 1 }, { key: "a", ms: 5, slot: 0 }]).map((p) => p.key), ["a", "b"]);
+    const boots = [
+        { id: "new", epoch: 3, loginMs: 8000, ms: [1, 2, 3, 4, 5, 6] },
+        { id: "slow", epoch: 2, loginMs: 23000, ms: [1, 2, 3, 4, 5, 6] },
+        { id: "nodm", epoch: 1, loginMs: null, ms: [1000, 1000, 1000, 1000, 1000, 1000] }
+    ];
+    assert.deepEqual(BT.slowestBoots(boots).map((e) => e.id), ["slow", "new", "nodm"]);
+    assert.equal(BT.entryLoginMs(boots[2]), 6000);
+    assert.deepEqual(boots.map((e) => e.id), ["new", "slow", "nodm"], "the input is not changed");
 });

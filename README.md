@@ -6,12 +6,12 @@ A KDE Plasma 6 desktop widget that shows how long your computer took to boot, sp
 |---|---|
 | ![Boot Time widget on a dark Plasma theme](docs/screenshot-dark.png) | ![Boot Time widget on a light Plasma theme](docs/screenshot-light.png) |
 
-_The history rows in these screenshots use sample data._
+_Some history rows in these screenshots use sample data._
 
 ## What it shows
 
 - **Time to the login screen**, from pressing the power button to the moment the login screen started.
-- **One bar split into stages**, sized by how long each took:
+- **One bar split into stages**, sized by how long each took, slowest first (each stage keeps its color wherever it sits):
 
   | Stage | What happens |
   |---|---|
@@ -22,7 +22,7 @@ _The history rows in these screenshots use sample data._
   | System startup | systemd starts services until the login screen appears |
   | After login screen | services that were still starting after the login screen appeared |
 
-- **History** of your last boots (2 to 30, default 10), so you can spot when an update made booting slower.
+- **History** of your last boots (2 to 30, default 10), slowest boot first, so you can spot when an update made booting slower. Each row shows its date.
 - **Service start times** as a waterfall (optional, off by default; see below).
 
 On the desktop the widget always shows the chart. In a panel it shows the time to the login screen, and clicking it opens the chart.
@@ -35,8 +35,9 @@ Turn this on in the widget's settings (**Services: Show service start times**). 
 |---|---|
 | ![Service start times, up to the login screen](docs/screenshot-services-dark.png) | ![Service start times, until startup finished](docs/screenshot-services-until-finished.png) |
 
-- **One row per service**, in the order they started, with its name on the left and how long it took on the right.
-- **Bars share one time axis**, counted from power on like the headline. Bars that overlap from top to bottom ran in parallel.
+- **One row per service**, slowest first, with its name on the left and how long it took on the right, like the Network tab sorted by its Time column.
+- **Bars share one time axis**, counted from power on like the headline. Bars that overlap on the time axis ran at the same time.
+- **A bar that fades out** was still starting when the chart ends (at the login screen, by default).
 - **Colored bars held up the login screen:** they form the critical chain that `systemd-analyze critical-chain` reports. Gray bars ran alongside without delaying it.
 - **With "Until all services finished"**, a vertical line marks when the login screen appeared.
 - **Hover a row** to see the full unit name, when it started and how long it took.

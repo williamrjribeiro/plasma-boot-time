@@ -11,8 +11,8 @@ import org.kde.plasma.plasmoid
 import "../code/boottime.js" as BootTime
 
 // When each service started and how long it took, as a waterfall like the
-// Network tab of browser developer tools: one row per service in start
-// order, its name on the left, its duration on the right and a bar on a
+// Network tab of browser developer tools: one row per service, slowest
+// first, its name on the left, its duration on the right and a bar on a
 // shared time axis in between. Bars that overlap vertically ran in parallel.
 // Services on the critical chain (the ones that held up the login screen)
 // are drawn in the accent color, the rest in gray.
@@ -33,8 +33,9 @@ ColumnLayout {
   // Times on the axis count from power on, like the headline. Monotonic
   // times count from the kernel start, so firmware and bootloader are added.
   readonly property real offsetMs: report ? report.segments[0].ms + report.segments[1].ms : 0
-  // The axis starts a little before the first service, not at the kernel start.
-  readonly property real fromMs: rows.length > 0 ? Math.floor(rows[0].startMs / 100) * 100 : 0
+  // The axis starts a little before the earliest service, not at the kernel start.
+  readonly property real fromMs: rows.length > 0
+    ? Math.floor(Math.min.apply(null, rows.map(r => r.startMs)) / 100) * 100 : 0
   readonly property real spanMs: Math.max(1, endMs - fromMs)
   readonly property real loginMs: report && report.marks.login !== null ? report.marks.login : -1
 
@@ -186,12 +187,37 @@ ColumnLayout {
           }
 
           Rectangle {
+            id: bar
+            readonly property color fill: row.modelData.critical ? chart.accentColor : chart.quietColor
+            // A service still starting at the edge of the chart fades out
+            // instead of ending, so its bar doesn't look finished.
+            readonly property real fadeWidth: row.modelData.clipped ? Math.min(width, Kirigami.Units.gridUnit) : 0
+
             x: chart.xOf(row.modelData.startMs)
             width: Math.max(2, chart.xOf(row.modelData.endMs) - x)
             height: Math.round(chart.rowHeight * 0.5)
             anchors.verticalCenter: parent.verticalCenter
             radius: Math.min(2, width / 2)
-            color: row.modelData.critical ? chart.accentColor : chart.quietColor
+            color: fadeWidth > 0 ? "transparent" : fill
+
+            Rectangle {
+              visible: bar.fadeWidth > 0
+              width: parent.width - bar.fadeWidth
+              height: parent.height
+              radius: parent.radius
+              color: bar.fill
+            }
+            Rectangle {
+              visible: bar.fadeWidth > 0
+              x: parent.width - bar.fadeWidth
+              width: bar.fadeWidth
+              height: parent.height
+              gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: bar.fill }
+                GradientStop { position: 1; color: Qt.rgba(bar.fill.r, bar.fill.g, bar.fill.b, 0) }
+              }
+            }
           }
 
           PlasmaComponents.Label {
