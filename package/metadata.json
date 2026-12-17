@@ -1,0 +1,29 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "X-Plasma-API-Minimum-Version": "6.0",
+  "KPlugin": {
+    "Authors": [
+      {
+        "Name": "William R. J. Ribeiro"
+      }
+    ],
+    "Category": "System Information",
+    "Description": "Shows how long the computer took to boot, split into firmware, bootloader, kernel, early boot and system startup",
+    "Description[de]": "Zeigt, wie lange der Computer zum Starten gebraucht hat, aufgeteilt in Firmware, Bootloader, Kernel, frühen Start und Systemstart",
+    "Description[es]": "Muestra cuánto tardó el equipo en arrancar, dividido en firmware, cargador de arranque, kernel, arranque inicial e inicio del sistema",
+    "Description[fr]": "Indique combien de temps l'ordinateur a mis à démarrer, réparti entre micrologiciel, chargeur d'amorçage, noyau, démarrage initial et démarrage du système",
+    "Description[pt]": "Mostra quanto tempo o computador demorou a arrancar, dividido em firmware, gestor de arranque, kernel, arranque inicial e início do sistema",
+    "Description[pt_BR]": "Mostra quanto tempo o computador levou para iniciar, dividido em firmware, carregador de boot, kernel, boot inicial e início do sistema",
+    "EnabledByDefault": true,
+    "Icon": "chronometer",
+    "Id": "io.github.williamrjribeiro.boottime",
+    "License": "GPL-3.0-or-later",
+    "Name": "Boot Time",
+    "Name[de]": "Startzeit",
+    "Name[es]": "Tiempo de arranque",
+    "Name[fr]": "Temps de démarrage",
+    "Name[pt]": "Tempo de arranque",
+    "Name[pt_BR]": "Tempo de inicialização",
+    "Version": "0.1.0"
+  }
+}

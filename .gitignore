@@ -1,0 +1,4 @@
+# Compiled translations; built from package/translate/*.po by `make translations`.
+package/contents/locale/
+# Packaged widget, built by `make package`.
+*.plasmoid

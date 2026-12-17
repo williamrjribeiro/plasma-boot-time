@@ -1,0 +1,139 @@
+# German translation of the Boot Time widget.
+# Initial draft; please review and improve it on Transifex.
+# Copyright (C) 2026 William R. J. Ribeiro
+# This file is distributed under the same license as the Boot Time package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Boot Time 0.1.0\n"
+"Report-Msgid-Bugs-To: https://github.com/williamrjribeiro/plasma-boot-time/issues\n"
+"POT-Creation-Date: 2026-12-17 13:44+0000\n"
+"PO-Revision-Date: 2026-12-17 14:00+0000\n"
+"Last-Translator: Boot Time contributors\n"
+"Language-Team: German\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: contents/config/config.qml
+msgctxt "@title"
+msgid "General"
+msgstr "Allgemein"
+
+#: contents/ui/configGeneral.qml
+msgctxt "@label:checkbox group"
+msgid "History:"
+msgstr "Verlauf:"
+
+#: contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Show previous boots"
+msgstr "Frühere Systemstarts anzeigen"
+
+#: contents/ui/configGeneral.qml
+msgctxt "@label:spinbox"
+msgid "Boots to show:"
+msgstr "Anzuzeigende Starts:"
+
+#: contents/ui/configGeneral.qml
+msgctxt "@action:button"
+msgid "Clear History"
+msgstr "Verlauf löschen"
+
+#: contents/ui/FullView.qml contents/ui/main.qml
+msgid "Boot times are not available"
+msgstr "Startzeiten sind nicht verfügbar"
+
+#: contents/ui/FullView.qml contents/ui/main.qml
+msgid "Reading boot times…"
+msgstr "Startzeiten werden gelesen …"
+
+#: contents/ui/FullView.qml
+msgid "systemd did not report any boot timestamps."
+msgstr "systemd hat keine Startzeitstempel gemeldet."
+
+#: contents/ui/FullView.qml
+msgid "from power on to the login screen"
+msgstr "vom Einschalten bis zum Anmeldebildschirm"
+
+#: contents/ui/FullView.qml
+msgid "from power on until startup finished"
+msgstr "vom Einschalten bis zum Ende des Systemstarts"
+
+#: contents/ui/FullView.qml
+msgctxt "@label stage name and its duration, e.g. Kernel 0.9 s"
+msgid "%1 %2"
+msgstr "%1 %2"
+
+#: contents/ui/FullView.qml
+msgid "Some services are still starting…"
+msgstr "Einige Dienste starten noch …"
+
+#: contents/ui/FullView.qml
+msgid "All services finished starting after %1."
+msgstr "Alle Dienste waren nach %1 gestartet."
+
+#: contents/ui/FullView.qml
+msgid "Time to login screen, last boot"
+msgid_plural "Time to login screen, last %1 boots"
+msgstr[0] "Zeit bis zum Anmeldebildschirm, letzter Start"
+msgstr[1] "Zeit bis zum Anmeldebildschirm, letzte %1 Starts"
+
+#: contents/ui/FullView.qml
+msgctxt "@info:tooltip stage name and duration"
+msgid "%1: %2"
+msgstr "%1: %2"
+
+#: contents/ui/main.qml
+msgctxt "@label boot stage: time spent in the UEFI/BIOS"
+msgid "Firmware"
+msgstr "Firmware"
+
+#: contents/ui/main.qml
+msgctxt "@label boot stage: time spent in GRUB or systemd-boot"
+msgid "Bootloader"
+msgstr "Bootloader"
+
+#: contents/ui/main.qml
+msgctxt "@label boot stage"
+msgid "Kernel"
+msgstr "Kernel"
+
+#: contents/ui/main.qml
+msgctxt "@label boot stage: the initramfs"
+msgid "Early boot"
+msgstr "Früher Start"
+
+#: contents/ui/main.qml
+msgctxt "@label boot stage: services started until the login screen"
+msgid "System startup"
+msgstr "Systemstart"
+
+#: contents/ui/main.qml
+msgctxt "@label boot stage: services still starting after the login screen appeared"
+msgid "After login screen"
+msgstr "Nach dem Anmeldebildschirm"
+
+#: contents/ui/main.qml
+msgctxt "@label duration in seconds, short unit"
+msgid "%1 s"
+msgstr "%1 s"
+
+#: contents/ui/main.qml
+msgctxt "@title widget name"
+msgid "Boot Time"
+msgstr "Startzeit"
+
+#: contents/ui/main.qml
+msgid "Login screen after %1"
+msgstr "Anmeldebildschirm nach %1"
+
+#: contents/ui/main.qml
+msgid "Started in %1"
+msgstr "Gestartet in %1"
+
+#: contents/ui/main.qml
+msgid "Still starting up…"
+msgstr "Startet noch …"

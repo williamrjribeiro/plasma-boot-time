@@ -1,0 +1,8 @@
+# Translations are managed on Transifex, like Garuda Linux's own applications.
+# Strings come from package/translate/template.pot (run `make pot` to refresh it).
+filters:
+  - filter_type: file
+    file_format: PO
+    source_file: package/translate/template.pot
+    source_language: en
+    translation_files_expression: 'package/translate/<lang>.po'
