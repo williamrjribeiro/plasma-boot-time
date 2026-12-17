@@ -8,6 +8,7 @@ import org.kde.kcmutils as KCM
 import org.kde.kirigami as Kirigami
 
 KCM.SimpleKCM {
+  property alias cfg_sortBy: sortBy.currentIndex
   property alias cfg_showHistory: showHistory.checked
   property alias cfg_historySize: historySize.value
   property alias cfg_showServices: showServices.checked
@@ -16,6 +17,29 @@ KCM.SimpleKCM {
   property string cfg_history
 
   Kirigami.FormLayout {
+    // Order matches BootTime.SORT_DURATION (0) and BootTime.SORT_DATE (1).
+    QQC2.ComboBox {
+      id: sortBy
+      Kirigami.FormData.label: i18nc("@label:listbox", "Sort by:")
+      model: [
+        i18nc("@item:inlistbox sort charts by", "Duration"),
+        i18nc("@item:inlistbox sort charts by", "Date")
+      ]
+    }
+
+    QQC2.Label {
+      Layout.fillWidth: true
+      text: sortBy.currentIndex === 1
+        ? i18n("Stages and services in the order they started, the newest boot first.")
+        : i18n("The slowest stages, services and boots first.")
+      font: Kirigami.Theme.smallFont
+      wrapMode: Text.WordWrap
+    }
+
+    Kirigami.Separator {
+      Kirigami.FormData.isSection: true
+    }
+
     QQC2.CheckBox {
       id: showServices
       Kirigami.FormData.label: i18nc("@label:checkbox group", "Services:")

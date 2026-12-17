@@ -14,8 +14,8 @@ ColumnLayout {
   id: full
 
   readonly property var report: root.report
-  // Every chart lists the slowest part first: bars left to right, rows top to bottom.
-  readonly property var parts: report ? BootTime.slowestFirst(BootTime.visibleSegments(report.segments)) : []
+  // Every chart follows the "Sort by" setting: bars left to right, rows top to bottom.
+  readonly property var parts: report ? BootTime.sortParts(BootTime.visibleSegments(report.segments), root.sortBy) : []
   readonly property bool showHistory: Plasmoid.configuration.showHistory && root.history.length > 1
   readonly property real historyScale: {
     let max = 0;
@@ -134,7 +134,7 @@ ColumnLayout {
     services: root.services
   }
 
-  // History: one thin bar per boot, all on one scale, newest first.
+  // History: one thin bar per boot, all on one scale.
   ColumnLayout {
     visible: full.showHistory
     spacing: Kirigami.Units.smallSpacing
@@ -143,8 +143,11 @@ ColumnLayout {
 
     Kirigami.Heading {
       level: 5
-      text: i18np("Time to login screen, last boot", "Time to login screen, last %1 boots, slowest first",
-                 root.history.length)
+      text: root.sortBy === BootTime.SORT_DATE
+        ? i18ncp("@title history sorted by date", "Time to login screen, last boot",
+                 "Time to login screen, last %1 boots, newest first", root.history.length)
+        : i18ncp("@title history sorted by duration", "Time to login screen, last boot",
+                 "Time to login screen, last %1 boots, slowest first", root.history.length)
       Layout.fillWidth: true
       wrapMode: Text.WordWrap
     }
@@ -178,7 +181,7 @@ ColumnLayout {
           Layout.column: 1
           Layout.fillWidth: true
           Layout.alignment: Qt.AlignVCenter
-          parts: BootTime.slowestFirst(BootTime.visibleSegments(BootTime.loginSegments(modelData)))
+          parts: BootTime.sortParts(BootTime.visibleSegments(BootTime.loginSegments(modelData)), root.sortBy)
           colors: root.stageColors
           scaleMs: full.historyScale
           barHeight: 8

@@ -11,8 +11,8 @@ import org.kde.plasma.plasmoid
 import "../code/boottime.js" as BootTime
 
 // When each service started and how long it took, as a waterfall like the
-// Network tab of browser developer tools: one row per service, slowest
-// first, its name on the left, its duration on the right and a bar on a
+// Network tab of browser developer tools: one row per service (slowest
+// first, or in the order they started), its name on the left, its duration on the right and a bar on a
 // shared time axis in between. Bars that overlap vertically ran in parallel.
 // Services on the critical chain (the ones that held up the login screen)
 // are drawn in the accent color, the rest in gray.
@@ -28,7 +28,8 @@ ColumnLayout {
     : untilLogin ? report.marks.login
     : (report.marks.finish || report.marks.login || 0)
   readonly property var rows: services && endMs > 0
-    ? BootTime.buildWaterfall(services, { endMs: endMs, minMs: Plasmoid.configuration.serviceMinMs })
+    ? BootTime.buildWaterfall(services, { endMs: endMs, minMs: Plasmoid.configuration.serviceMinMs,
+                                       sortBy: root.sortBy })
     : []
   // Times on the axis count from power on, like the headline. Monotonic
   // times count from the kernel start, so firmware and bootloader are added.

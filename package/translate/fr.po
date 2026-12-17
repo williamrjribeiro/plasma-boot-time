@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: Boot Time 0.1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/williamrjribeiro/plasma-boot-time/"
 "issues\n"
-"POT-Creation-Date: 2026-12-17 20:07+0000\n"
+"POT-Creation-Date: 2026-12-17 22:48+0000\n"
 "PO-Revision-Date: 2026-12-17 14:00+0000\n"
 "Last-Translator: Boot Time contributors\n"
 "Language-Team: French\n"
@@ -22,6 +22,29 @@ msgstr ""
 msgctxt "@title"
 msgid "General"
 msgstr "Général"
+
+#: contents/ui/configGeneral.qml
+msgctxt "@label:listbox"
+msgid "Sort by:"
+msgstr "Trier par :"
+
+#: contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox sort charts by"
+msgid "Duration"
+msgstr "Durée"
+
+#: contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox sort charts by"
+msgid "Date"
+msgstr "Date"
+
+#: contents/ui/configGeneral.qml
+msgid "Stages and services in the order they started, the newest boot first."
+msgstr "Étapes et services dans l'ordre de leur démarrage, le démarrage le plus récent en premier."
+
+#: contents/ui/configGeneral.qml
+msgid "The slowest stages, services and boots first."
+msgstr "Les étapes, services et démarrages les plus lents en premier."
 
 #: contents/ui/configGeneral.qml
 msgctxt "@label:checkbox group"
@@ -116,6 +139,14 @@ msgid "All services finished starting after %1."
 msgstr "Tous les services ont fini de démarrer après %1."
 
 #: contents/ui/FullView.qml
+msgctxt "@title history sorted by date"
+msgid "Time to login screen, last boot"
+msgid_plural "Time to login screen, last %1 boots, newest first"
+msgstr[0] "Temps jusqu'à l'écran de connexion, dernier démarrage"
+msgstr[1] "Temps jusqu'à l'écran de connexion, %1 derniers démarrages, du plus récent au plus ancien"
+
+#: contents/ui/FullView.qml
+msgctxt "@title history sorted by duration"
 msgid "Time to login screen, last boot"
 msgid_plural "Time to login screen, last %1 boots, slowest first"
 msgstr[0] "Temps jusqu'à l'écran de connexion, dernier démarrage"

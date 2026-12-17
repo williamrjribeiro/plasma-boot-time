@@ -11,7 +11,7 @@ _Some history rows in these screenshots use sample data._
 ## What it shows
 
 - **Time to the login screen**, from pressing the power button to the moment the login screen started.
-- **One bar split into stages**, sized by how long each took, slowest first (each stage keeps its color wherever it sits):
+- **One bar split into stages**, sized by how long each took, slowest first by default (each stage keeps its color wherever it sits):
 
   | Stage | What happens |
   |---|---|
@@ -22,8 +22,17 @@ _Some history rows in these screenshots use sample data._
   | System startup | systemd starts services until the login screen appears |
   | After login screen | services that were still starting after the login screen appeared |
 
-- **History** of your last boots (2 to 30, default 10), slowest boot first, so you can spot when an update made booting slower. Each row shows its date.
+- **History** of your last boots (2 to 30, default 10), slowest boot first by default, so you can spot when an update made booting slower. Each row shows its date.
 - **Service start times** as a waterfall (optional, off by default; see below).
+
+### Sort by
+
+Every chart follows the **Sort by** setting:
+
+- **Duration** (default): the slowest stage on the left, and the slowest service and boot at the top.
+- **Date**: stages and services in the order they started, and the newest boot at the top. The service chart then reads like a classic waterfall, from top left to bottom right.
+
+![Boot Time sorted by date](docs/screenshot-sort-by-date.png)
 
 On the desktop the widget always shows the chart. In a panel it shows the time to the login screen, and clicking it opens the chart.
 
@@ -35,7 +44,7 @@ Turn this on in the widget's settings (**Services: Show service start times**). 
 |---|---|
 | ![Service start times, up to the login screen](docs/screenshot-services-dark.png) | ![Service start times, until startup finished](docs/screenshot-services-until-finished.png) |
 
-- **One row per service**, slowest first, with its name on the left and how long it took on the right, like the Network tab sorted by its Time column.
+- **One row per service**, slowest first, with its name on the left and how long it took on the right, like the Network tab sorted by its Time column. With **Sort by: Date**, rows follow their start time instead.
 - **Bars share one time axis**, counted from power on like the headline. Bars that overlap on the time axis ran at the same time.
 - **A bar that fades out** was still starting when the chart ends (at the login screen, by default).
 - **Colored bars held up the login screen:** they form the critical chain that `systemd-analyze critical-chain` reports. Gray bars ran alongside without delaying it.

@@ -10,7 +10,7 @@ const source = readFileSync(new URL("../package/contents/code/boottime.js", impo
 const names = ["COMMAND", "STAGES", "PALETTE_LIGHT", "PALETTE_DARK", "parseKeyValues", "computeReport",
     "visibleSegments", "sumMs", "historyEntry", "parseHistory", "mergeHistory", "entrySegments", "loginSegments", "MAX_HISTORY", "isDark",
     "SERVICES_COMMAND", "parseServices", "buildWaterfall", "axisTicks", "unitLabel",
-    "slowestFirst", "slowestBoots", "entryLoginMs"];
+    "slowestFirst", "slowestBoots", "entryLoginMs", "SORT_DURATION", "SORT_DATE", "sortParts", "sortBoots"];
 const BT = new Function(`${source}\nreturn { ${names.join(", ")} };`)();
 
 // Real output captured on a Garuda boot (GRUB, dracut initrd, Plasma Login).
@@ -212,4 +212,26 @@ test("stages and boots sort slowest first, keeping their colors", () => {
     assert.deepEqual(BT.slowestBoots(boots).map((e) => e.id), ["slow", "new", "nodm"]);
     assert.equal(BT.entryLoginMs(boots[2]), 6000);
     assert.deepEqual(boots.map((e) => e.id), ["new", "slow", "nodm"], "the input is not changed");
+});
+
+test("sort by date: stages and services as they started, newest boot first", () => {
+    const r = BT.computeReport(BT.parseKeyValues(SAMPLE));
+    const parts = BT.visibleSegments(r.segments);
+    assert.deepEqual(BT.sortParts(parts, BT.SORT_DATE).map((p) => p.key), BT.STAGES.filter((k) => parts.some((p) => p.key === k)));
+    assert.deepEqual(BT.sortParts(parts, BT.SORT_DURATION), BT.slowestFirst(parts));
+    const boots = [
+        { id: "mid", epoch: 2, loginMs: 23000, ms: [1, 2, 3, 4, 5, 6] },
+        { id: "new", epoch: 3, loginMs: 8000, ms: [1, 2, 3, 4, 5, 6] },
+        { id: "old", epoch: 1, loginMs: 9000, ms: [1, 2, 3, 4, 5, 6] }
+    ];
+    assert.deepEqual(BT.sortBoots(boots, BT.SORT_DATE).map((e) => e.id), ["new", "mid", "old"]);
+    assert.deepEqual(BT.sortBoots(boots, BT.SORT_DURATION).map((e) => e.id), ["mid", "old", "new"]);
+    const parsed = BT.parseServices(SERVICES);
+    const byDate = BT.buildWaterfall(parsed, { endMs: 4212, minMs: 150, sortBy: BT.SORT_DATE });
+    const byTime = BT.buildWaterfall(parsed, { endMs: 4212, minMs: 150 });
+    assert.equal(byDate.length, byTime.length, "the same rows, only the order changes");
+    for (let i = 1; i < byDate.length; i++) {
+        assert.ok(byDate[i].startMs >= byDate[i - 1].startMs, "sorted by start time");
+    }
+    assert.notDeepEqual(byDate.map((r) => r.name), byTime.map((r) => r.name));
 });

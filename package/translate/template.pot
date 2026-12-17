@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Boot Time 0.2.0\n"
 "Report-Msgid-Bugs-To: https://github.com/williamrjribeiro/plasma-boot-time/issues\n"
-"POT-Creation-Date: 2026-12-17 20:07+0000\n"
+"POT-Creation-Date: 2026-12-17 22:48+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -21,6 +21,29 @@ msgstr ""
 #: contents/config/config.qml
 msgctxt "@title"
 msgid "General"
+msgstr ""
+
+#: contents/ui/configGeneral.qml
+msgctxt "@label:listbox"
+msgid "Sort by:"
+msgstr ""
+
+#: contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox sort charts by"
+msgid "Duration"
+msgstr ""
+
+#: contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox sort charts by"
+msgid "Date"
+msgstr ""
+
+#: contents/ui/configGeneral.qml
+msgid "Stages and services in the order they started, the newest boot first."
+msgstr ""
+
+#: contents/ui/configGeneral.qml
+msgid "The slowest stages, services and boots first."
 msgstr ""
 
 #: contents/ui/configGeneral.qml
@@ -116,6 +139,14 @@ msgid "All services finished starting after %1."
 msgstr ""
 
 #: contents/ui/FullView.qml
+msgctxt "@title history sorted by date"
+msgid "Time to login screen, last boot"
+msgid_plural "Time to login screen, last %1 boots, newest first"
+msgstr[0] ""
+msgstr[1] ""
+
+#: contents/ui/FullView.qml
+msgctxt "@title history sorted by duration"
 msgid "Time to login screen, last boot"
 msgid_plural "Time to login screen, last %1 boots, slowest first"
 msgstr[0] ""

@@ -133,6 +133,25 @@ function slowestBoots(list) {
     });
 }
 
+// The "Sort by" setting: by duration (slowest first) or by date (stages and
+// services in the order they started, the newest boot first).
+var SORT_DURATION = 0;
+var SORT_DATE = 1;
+
+function sortParts(parts, sortBy) {
+    if (sortBy === SORT_DATE) {
+        return parts.slice().sort(function (a, b) { return a.slot - b.slot; });
+    }
+    return slowestFirst(parts);
+}
+
+function sortBoots(list, sortBy) {
+    if (sortBy === SORT_DATE) {
+        return list.slice().sort(function (a, b) { return (b.epoch || 0) - (a.epoch || 0); });
+    }
+    return slowestBoots(list);
+}
+
 function sumMs(segments) {
     var total = 0;
     for (var i = 0; i < segments.length; i++) {
@@ -275,9 +294,11 @@ function unitLabel(name) {
 }
 
 // Rows for the waterfall chart, one per unit, slowest first (like the
-// Network tab of browser developer tools sorted by its Time column).
-//   opts.endMs - right edge of the chart: the login screen or startup finished
-//   opts.minMs - hide units shorter than this, unless they are on the critical chain
+// Network tab of browser developer tools sorted by its Time column), or in
+// the order they started.
+//   opts.endMs  - right edge of the chart: the login screen or startup finished
+//   opts.minMs  - hide units shorter than this, unless they are on the critical chain
+//   opts.sortBy - SORT_DURATION (default) or SORT_DATE
 // Returns [{ name, label, startMs, endMs, ms, critical, clipped }], where
 // clipped means the unit was still starting at the right edge of the chart.
 function buildWaterfall(parsed, opts) {
@@ -308,9 +329,9 @@ function buildWaterfall(parsed, opts) {
             clipped: u.endMs > endMs + 1
         });
     }
-    rows.sort(function (a, b) {
-        return b.ms - a.ms || a.startMs - b.startMs;
-    });
+    rows.sort(opts.sortBy === SORT_DATE
+        ? function (a, b) { return a.startMs - b.startMs || b.ms - a.ms; }
+        : function (a, b) { return b.ms - a.ms || a.startMs - b.startMs; });
     return rows;
 }
 
