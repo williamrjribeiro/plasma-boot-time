@@ -90,7 +90,15 @@ function computeReport(kv) {
         displayManager: hasDm ? String(kv.DMId || "").replace(/\.service$/, "") : "",
         segments: segments,
         loginMs: hasDm ? usToMs(beforeKernel + dmTs) : null,
-        totalMs: finishTs > 0 ? usToMs(beforeKernel + finishTs) : null
+        totalMs: finishTs > 0 ? usToMs(beforeKernel + finishTs) : null,
+        // Stage boundaries counted from the moment the kernel started, in ms.
+        // The parallel startup chart uses the same clock.
+        marks: {
+            initrd: initrdTs > 0 ? usToMs(initrdTs) : null,
+            userspace: usToMs(userspace),
+            login: hasDm ? usToMs(dmTs) : null,
+            finish: finishTs > 0 ? usToMs(finishTs) : null
+        }
     };
 }
 
@@ -172,4 +180,175 @@ function loginSegments(entry) {
 // Relative luminance of a Qt color's 0..1 channels; below 0.5 counts as dark.
 function isDark(r, g, b) {
     return (0.2126 * r + 0.7152 * g + 0.0722 * b) < 0.5;
+}
+
+// ---------------------------------------------------------------------------
+// Parallel startup: which services ran at the same time.
+//
+// "systemd-analyze plot --json=short" lists every unit with the moment it
+// started activating and the moment it became active (microseconds since the
+// kernel started). "systemd-analyze critical-chain" names the units that,
+// one after another, held up the login screen (or the default target when
+// there is no display manager). Both are read-only and need no root.
+var PARALLEL_COMMAND =
+    "systemd-analyze plot --json=short --no-legend || exit 1; echo;"
+    + " if systemctl -q is-active display-manager.service;"
+    + " then systemd-analyze critical-chain --no-pager display-manager.service;"
+    + " else systemd-analyze critical-chain --no-pager; fi 2>/dev/null";
+
+// Unit types that do work worth showing. Devices are shown only when they are
+// on the critical chain (then their block is the wait for the disk). Targets,
+// slices and scopes only mark states and are never drawn.
+var UNIT_TYPES = /\.(service|mount|swap|socket|automount)$/;
+var CRITICAL_ONLY_TYPES = /\.device$/;
+
+// Returns { ok, units: [{ name, startMs, endMs }], chain: [unit names] }.
+function parseParallel(text) {
+    var lines = String(text || "").split("\n");
+    var list = null;
+    var rest = 0;
+    for (var i = 0; i < lines.length; i++) {
+        var line = lines[i].trim();
+        if (line.charAt(0) === "[") {
+            try {
+                list = JSON.parse(line);
+            } catch (e) {
+                list = null;
+            }
+            rest = i + 1;
+            break;
+        }
+    }
+    if (!Array.isArray(list)) {
+        return { ok: false, units: [], chain: [] };
+    }
+    var units = [];
+    for (var j = 0; j < list.length; j++) {
+        var u = list[j];
+        if (!u || typeof u.name !== "string") {
+            continue;
+        }
+        var start = toNumber(u.activating);
+        if (!start) {
+            continue;
+        }
+        var end = toNumber(u.activated) || toNumber(u.deactivating) || start;
+        units.push({ name: u.name, startMs: start / 1000, endMs: Math.max(start, end) / 1000 });
+    }
+    var chain = [];
+    for (var k = rest; k < lines.length; k++) {
+        // Tree lines look like "  └─NetworkManager.service @1.633s +228ms".
+        var m = lines[k].match(/([^\s\u2500-\u257f]+\.[a-z]+)(?=\s|$)/);
+        if (m) {
+            chain.push(m[1]);
+        }
+    }
+    return { ok: true, units: units, chain: chain };
+}
+
+// "systemd-fsck@dev-disk-by\x2duuid-CDAD.service" -> "systemd-fsck@dev-disk-by-uuid-CDAD"
+function unitLabel(name) {
+    return String(name).replace(/\.service$/, "").replace(/\\x([0-9a-fA-F]{2})/g, function (_, hex) {
+        return String.fromCharCode(parseInt(hex, 16));
+    });
+}
+
+// Lays the units out in lanes like a flame graph turned into a timeline:
+// lane 0 holds the critical chain, one block after another; every other
+// unit goes into the lowest lane where it does not overlap a neighbour, so
+// the chart's height shows how much ran at once.
+//   opts.endMs - right edge of the chart (startup finished)
+//   opts.minMs - hide non-critical units shorter than this
+//   opts.gapMs - empty space kept between blocks in one lane
+// Returns { bars: [{ name, label, startMs, endMs, ms, critical, lane }], lanes }.
+function buildTimeline(parsed, opts) {
+    var endMs = opts.endMs;
+    var minMs = opts.minMs || 0;
+    var gapMs = opts.gapMs || 0;
+    var critical = {};
+    for (var c = 0; c < parsed.chain.length; c++) {
+        critical[parsed.chain[c]] = true;
+    }
+    var chosen = [];
+    for (var i = 0; i < parsed.units.length; i++) {
+        var u = parsed.units[i];
+        var isCritical = critical[u.name] === true;
+        var drawable = UNIT_TYPES.test(u.name) || (isCritical && CRITICAL_ONLY_TYPES.test(u.name));
+        if (!drawable || u.startMs >= endMs) {
+            continue;
+        }
+        var ms = u.endMs - u.startMs;
+        if (!isCritical && ms < minMs) {
+            continue;
+        }
+        chosen.push({
+            name: u.name,
+            label: unitLabel(u.name),
+            startMs: u.startMs,
+            endMs: Math.min(u.endMs, endMs),
+            ms: Math.round(ms),
+            critical: isCritical,
+            lane: 0
+        });
+    }
+    chosen.sort(function (a, b) {
+        return a.critical !== b.critical ? (a.critical ? -1 : 1) : a.startMs - b.startMs;
+    });
+    var firstFree = chosen.length > 0 && chosen[0].critical ? 1 : 0;
+    var laneEnds = [];
+    for (var j = 0; j < chosen.length; j++) {
+        var bar = chosen[j];
+        var lane = 0;
+        if (!bar.critical) {
+            lane = firstFree;
+            while (lane < laneEnds.length && laneEnds[lane] + gapMs > bar.startMs) {
+                lane++;
+            }
+        }
+        while (laneEnds.length <= lane) {
+            laneEnds.push(-Infinity);
+        }
+        laneEnds[lane] = Math.max(laneEnds[lane], bar.endMs, bar.startMs + gapMs);
+        bar.lane = lane;
+    }
+    return { bars: chosen, lanes: laneEnds.length };
+}
+
+// Boot stage a moment belongs to (ms since the kernel started), so a block
+// can wear the color of its stage. Uses report.marks.
+function stageAt(ms, marks) {
+    if (marks.initrd !== null && ms < marks.initrd) {
+        return "kernel";
+    }
+    if (ms < marks.userspace) {
+        return marks.initrd !== null ? "initrd" : "kernel";
+    }
+    if (marks.login === null || ms < marks.login) {
+        return "system";
+    }
+    return "after";
+}
+
+// The n longest bars, critical or not, longest first.
+function longest(bars, critical, n) {
+    var out = bars.filter(function (b) { return b.critical === critical && b.ms > 0; });
+    out.sort(function (a, b) { return b.ms - a.ms; });
+    return out.slice(0, n);
+}
+
+// Picks whichever of two theme text colors reads better on a block color.
+// Colors are { r, g, b } with 0..1 channels (Qt colors qualify).
+function readableOn(fill, inkA, inkB) {
+    function lum(c) {
+        function ch(v) {
+            return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b);
+    }
+    function contrast(a, b) {
+        var la = lum(a);
+        var lb = lum(b);
+        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    }
+    return contrast(fill, inkA) >= contrast(fill, inkB) ? inkA : inkB;
 }

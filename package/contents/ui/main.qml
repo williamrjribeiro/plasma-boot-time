@@ -17,6 +17,12 @@ PlasmoidItem {
   property var report: null
   property bool failed: false
   property int retries: 0
+  // Parsed per-service timings (BootTime.parseParallel), read only when the
+  // parallel startup chart is switched on and startup has finished.
+  property var parallel: null
+  property bool parallelFailed: false
+  property int parallelRetries: 0
+  readonly property bool wantParallel: Plasmoid.configuration.showParallel
   readonly property var history: BootTime.parseHistory(Plasmoid.configuration.history)
     .slice(0, Plasmoid.configuration.historySize)
 
@@ -42,9 +48,37 @@ PlasmoidItem {
                  Number(ms / 1000).toLocaleString(Qt.locale(), "f", 1));
   }
 
+  // Short durations, e.g. "229 ms" or "1.5 s".
+  function duration(ms) {
+    if (ms < 1000) {
+      return i18nc("@label duration in milliseconds, short unit", "%1 ms", Math.round(ms).toLocaleString(Qt.locale(), "f", 0));
+    }
+    return seconds(ms);
+  }
+
   function refresh() {
     executable.connectSource(BootTime.COMMAND);
   }
+
+  function refreshParallel() {
+    if (wantParallel && report && report.finished && !parallel) {
+      executable.connectSource(BootTime.PARALLEL_COMMAND);
+    }
+  }
+
+  function handleParallelOutput(exitCode, stdout) {
+    const next = BootTime.parseParallel(stdout);
+    parallelFailed = exitCode !== 0 || !next.ok;
+    if (parallelFailed) {
+      if (parallelRetries++ < 3) {
+        parallelRetryTimer.start();
+      }
+      return;
+    }
+    parallel = next;
+  }
+
+  onWantParallelChanged: refreshParallel()
 
   function handleOutput(exitCode, stdout) {
     const next = BootTime.computeReport(BootTime.parseKeyValues(stdout));
@@ -61,6 +95,7 @@ PlasmoidItem {
       retryTimer.start();
       return;
     }
+    refreshParallel();
     if (next.bootId) {
       const saved = BootTime.parseHistory(Plasmoid.configuration.history);
       const merged = BootTime.mergeHistory(saved, BootTime.historyEntry(next), BootTime.MAX_HISTORY);
@@ -74,7 +109,11 @@ PlasmoidItem {
     connectedSources: []
     onNewData: (sourceName, data) => {
       disconnectSource(sourceName);
-      root.handleOutput(data["exit code"], data["stdout"]);
+      if (sourceName === BootTime.PARALLEL_COMMAND) {
+        root.handleParallelOutput(data["exit code"], data["stdout"]);
+      } else {
+        root.handleOutput(data["exit code"], data["stdout"]);
+      }
     }
   }
 
@@ -82,6 +121,12 @@ PlasmoidItem {
     id: retryTimer
     interval: 5000
     onTriggered: root.refresh()
+  }
+
+  Timer {
+    id: parallelRetryTimer
+    interval: 5000
+    onTriggered: root.refreshParallel()
   }
 
   Component.onCompleted: refresh()

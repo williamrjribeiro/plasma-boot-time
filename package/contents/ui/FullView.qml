@@ -125,6 +125,14 @@ ColumnLayout {
     opacity: 0.8
   }
 
+  ParallelChart {
+    Layout.fillWidth: true
+    Layout.topMargin: Kirigami.Units.smallSpacing
+    visible: Plasmoid.configuration.showParallel && !!full.report && full.report.finished
+    report: full.report
+    parallel: root.parallel
+  }
+
   // History: one thin bar per boot, all on one scale, newest first.
   ColumnLayout {
     visible: full.showHistory

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Boot Time 0.1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/williamrjribeiro/plasma-boot-time/issues\n"
-"POT-Creation-Date: 2026-12-17 13:44+0000\n"
+"POT-Creation-Date: 2026-12-17 16:54+0000\n"
 "PO-Revision-Date: 2026-12-17 14:00+0000\n"
 "Last-Translator: Boot Time contributors\n"
 "Language-Team: Spanish\n"
@@ -21,6 +21,45 @@ msgstr ""
 msgctxt "@title"
 msgid "General"
 msgstr "General"
+
+#: contents/ui/configGeneral.qml
+msgctxt "@label:checkbox group"
+msgid "Services:"
+msgstr "Servicios:"
+
+#: contents/ui/configGeneral.qml
+msgctxt "@option:check"
+msgid "Show services starting in parallel"
+msgstr "Mostrar servicios que se inician en paralelo"
+
+#: contents/ui/configGeneral.qml
+msgctxt "@label:listbox"
+msgid "Time span:"
+msgstr "Intervalo:"
+
+#: contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox time span of the parallel chart"
+msgid "Until the login screen"
+msgstr "Hasta la pantalla de inicio de sesión"
+
+#: contents/ui/configGeneral.qml
+msgctxt "@item:inlistbox time span of the parallel chart"
+msgid "Until all services finished"
+msgstr "Hasta que terminen todos los servicios"
+
+#: contents/ui/configGeneral.qml
+msgctxt "@label:spinbox"
+msgid "Hide services shorter than:"
+msgstr "Ocultar servicios de menos de:"
+
+#: contents/ui/configGeneral.qml
+msgctxt "@item:valuesuffix milliseconds"
+msgid "%1 ms"
+msgstr "%1 ms"
+
+#: contents/ui/configGeneral.qml
+msgid "Services that held up the boot are always shown."
+msgstr "Los servicios que retrasaron el arranque se muestran siempre."
 
 #: contents/ui/configGeneral.qml
 msgctxt "@label:checkbox group"
@@ -122,6 +161,11 @@ msgid "%1 s"
 msgstr "%1 s"
 
 #: contents/ui/main.qml
+msgctxt "@label duration in milliseconds, short unit"
+msgid "%1 ms"
+msgstr "%1 ms"
+
+#: contents/ui/main.qml
 msgctxt "@title widget name"
 msgid "Boot Time"
 msgstr "Tiempo de arranque"
@@ -137,3 +181,67 @@ msgstr "Iniciado en %1"
 #: contents/ui/main.qml
 msgid "Still starting up…"
 msgstr "Todavía iniciando…"
+
+#: contents/ui/ParallelChart.qml
+msgctxt "@title"
+msgid "Services starting in parallel"
+msgstr "Servicios iniciándose en paralelo"
+
+#: contents/ui/ParallelChart.qml
+msgid "Service timings are not available."
+msgstr "Los tiempos de los servicios no están disponibles."
+
+#: contents/ui/ParallelChart.qml
+msgid "Reading service timings…"
+msgstr "Leyendo los tiempos de los servicios…"
+
+#: contents/ui/ParallelChart.qml
+msgctxt "@info:tooltip unit name, start time, duration"
+msgid ""
+"%1\n"
+"Started at %2, took %3"
+msgstr "%1\nSe inició a los %2, tardó %3"
+
+#: contents/ui/ParallelChart.qml
+msgctxt "@label time axis mark"
+msgid "Login screen"
+msgstr "Pantalla de inicio de sesión"
+
+#: contents/ui/ParallelChart.qml
+msgctxt "@label time axis end"
+msgid "Login screen %1"
+msgstr "Pantalla de inicio de sesión %1"
+
+#: contents/ui/ParallelChart.qml
+msgctxt "@label legend"
+msgid "Held up the login screen"
+msgstr "Retrasó la pantalla de inicio de sesión"
+
+#: contents/ui/ParallelChart.qml
+msgctxt "@label legend"
+msgid "Held up startup"
+msgstr "Retrasó el arranque"
+
+#: contents/ui/ParallelChart.qml
+msgctxt "@label legend"
+msgid "Ran alongside (%1 service)"
+msgid_plural "Ran alongside (%1 services)"
+msgstr[0] "Se ejecutó en paralelo (%1 servicio)"
+msgstr[1] "Se ejecutaron en paralelo (%1 servicios)"
+
+#: contents/ui/ParallelChart.qml
+msgctxt "@item unit name and duration"
+msgid "%1 %2"
+msgstr "%1 %2"
+
+#: contents/ui/ParallelChart.qml
+msgctxt "@info followed by a list of the slowest services and their durations"
+msgid "Slowest links: %1"
+msgstr "Eslabones más lentos: %1"
+
+#: contents/ui/ParallelChart.qml
+msgid "Held up the boot, in order: %2. %1 other service ran alongside."
+msgid_plural "Held up the boot, in order: %2. %1 other services ran alongside."
+
+msgstr[0] "Retrasaron el arranque, en orden: %2. %1 servicio más se ejecutó en paralelo."
+msgstr[1] "Retrasaron el arranque, en orden: %2. %1 servicios más se ejecutaron en paralelo."
