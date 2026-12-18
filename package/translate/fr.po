@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Boot Time 0.1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/williamrjribeiro/plasma-boot-time/issues\n"
-"POT-Creation-Date: 2026-12-18 11:29+0000\n"
+"POT-Creation-Date: 2026-12-18 12:11+0000\n"
 "PO-Revision-Date: 2026-12-17 14:00+0000\n"
 "Last-Translator: Boot Time contributors\n"
 "Language-Team: French\n"
@@ -272,23 +272,25 @@ msgid "Time"
 msgstr "Durée"
 
 #: contents/ui/ServiceWaterfall.qml
-msgctxt "@info accessible row: unit, start, duration"
-msgid "%1, started at %2, took %3, held up the login screen"
-msgstr "%1, démarré à %2, durée %3, a retardé l'écran de connexion"
+msgctxt "@info accessible row: unit, stage, start, duration"
+msgid "%1, %2, started at %3, took %4, held up the login screen"
+msgstr "%1, %2, démarré à %3, durée %4, a retardé l'écran de connexion"
 
 #: contents/ui/ServiceWaterfall.qml
-msgctxt "@info accessible row: unit, start, duration"
-msgid "%1, started at %2, took %3"
-msgstr "%1, démarré à %2, durée %3"
+msgctxt "@info accessible row: unit, stage, start, duration"
+msgid "%1, %2, started at %3, took %4"
+msgstr "%1, %2, démarré à %3, durée %4"
 
 #: contents/ui/ServiceWaterfall.qml
-msgctxt "@info:tooltip unit name, start time, duration"
+msgctxt "@info:tooltip unit name, boot stage, start time, duration"
 msgid ""
 "%1\n"
-"Started at %2, took %3"
+"%2\n"
+"Started at %3, took %4"
 msgstr ""
 "%1\n"
-"Démarré à %2, durée %3"
+"%2\n"
+"Démarré à %3, durée %4"
 
 #: contents/ui/ServiceWaterfall.qml
 msgctxt "@label legend"
@@ -309,6 +311,11 @@ msgstr "Exécuté en parallèle"
 msgctxt "@label legend: the vertical line marks this moment"
 msgid "Login screen (%1)"
 msgstr "Écran de connexion (%1)"
+
+#: contents/ui/ServiceWaterfall.qml
+msgctxt "@label legend: colored service names"
+msgid "Service names are colored by boot stage:"
+msgstr "Les noms des services sont colorés selon l'étape du démarrage :"
 
 #: contents/ui/ServiceWaterfall.qml
 msgid "Services shorter than %1 are hidden unless they held up the boot."

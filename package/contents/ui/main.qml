@@ -44,6 +44,9 @@ PlasmoidItem {
                                                     Kirigami.Theme.backgroundColor.g,
                                                     Kirigami.Theme.backgroundColor.b)
   readonly property var stageColors: darkTheme ? BootTime.PALETTE_DARK : BootTime.PALETTE_LIGHT
+  // The same stage colors for text. The light theme uses darker shades so
+  // service names stay readable on a white surface.
+  readonly property var stageTextColors: darkTheme ? BootTime.PALETTE_DARK : BootTime.TEXT_PALETTE_LIGHT
 
   readonly property var stageNames: ({
     firmware: i18nc("@label boot stage: time spent in the UEFI/BIOS", "Firmware"),

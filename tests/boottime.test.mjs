@@ -7,13 +7,13 @@ import { readFileSync, writeFileSync } from "node:fs";
 // boottime.js is a QML ".pragma library" file; drop that line and evaluate it.
 const source = readFileSync(new URL("../package/contents/code/boottime.js", import.meta.url), "utf8")
     .replace(/^\.pragma library\s*$/m, "");
-const names = ["COMMAND", "STAGES", "PALETTE_LIGHT", "PALETTE_DARK", "parseKeyValues", "computeReport",
+const names = ["COMMAND", "STAGES", "PALETTE_LIGHT", "PALETTE_DARK", "TEXT_PALETTE_LIGHT", "parseKeyValues", "computeReport",
     "visibleSegments", "sumMs", "historyEntry", "parseHistory", "mergeHistory", "entrySegments", "MAX_HISTORY", "isDark",
     "SERVICES_COMMAND", "parseServices", "buildWaterfall", "axisTicks", "unitLabel",
     "compactServices", "parseServiceStore", "pruneServiceStore", "mergeServiceStore", "reportFromEntry",
     "MAX_SERVICES_BOOTS",
     "slowestFirst", "entryLoginMs", "entryTotalMs", "SORT_DURATION", "SORT_DATE", "MAX_LIST", "listBoots",
-    "stageColor",
+    "stageColor", "unitStage",
     "REPORT_FORMAT", "INFO_COMMAND", "EXPORT_COMMAND", "parseReportInfo", "isoTime", "journalBootId", "csvField",
     "markdownTable", "wrapText", "buildReport"];
 const BT = new Function(`${source}\nreturn { ${names.join(", ")} };`)();
@@ -130,6 +130,47 @@ test("stage colors follow the stage, in any order and in either view", () => {
     for (const p of withAfter) {
         assert.equal(BT.stageColor(BT.PALETTE_DARK, p.key),
             BT.stageColor(BT.PALETTE_DARK, sorted.find((q) => q.key === p.key).key));
+    }
+});
+
+test("unit stage: early boot before userspace, after login screen after it, else system", () => {
+    const report = BT.computeReport(BT.parseKeyValues(SAMPLE));
+    assert.equal(BT.unitStage(1000, report), "initrd");
+    assert.equal(BT.unitStage(report.marks.userspace - 0.1, report), "initrd");
+    assert.equal(BT.unitStage(report.marks.userspace, report), "system");
+    assert.equal(BT.unitStage(report.marks.login - 1, report), "system");
+    assert.equal(BT.unitStage(report.marks.login, report), "after");
+    assert.equal(BT.unitStage(report.marks.finish + 500, report), "after");
+    // Archived boots know the same boundaries as the live boot.
+    const archived = BT.reportFromEntry(BT.historyEntry(report));
+    assert.equal(archived.marks.initrd, report.marks.initrd);
+    assert.equal(archived.marks.userspace, report.marks.userspace);
+    assert.equal(BT.unitStage(1000, archived), "initrd");
+    assert.equal(BT.unitStage(3000, archived), "system");
+    assert.equal(BT.unitStage(5000, archived), "after");
+    // Without a login screen there is no after-login stage.
+    const noLogin = { ...report, loginMs: null, marks: { ...report.marks, login: null } };
+    assert.equal(BT.unitStage(3000, noLogin), "system");
+    assert.equal(BT.unitStage(9000, noLogin), "system");
+    assert.equal(BT.unitStage(1000, null), null);
+});
+
+test("stage text colors stay readable on light and dark surfaces", () => {
+    const contrast = (a, b) => {
+        const lum = (hex) => {
+            const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+                .map((v) => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+            return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+        };
+        return (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+    };
+    assert.equal(BT.TEXT_PALETTE_LIGHT.length, BT.STAGES.length);
+    for (const c of BT.TEXT_PALETTE_LIGHT) {
+        assert.match(c, /^#[0-9a-f]{6}$/);
+        assert.ok(contrast(c, "#ffffff") >= 4.5, `${c} on white`);
+    }
+    for (const c of BT.PALETTE_DARK) {
+        assert.ok(contrast(c, "#181b28") >= 4.5, `${c} on the dark surface`);
     }
 });
 

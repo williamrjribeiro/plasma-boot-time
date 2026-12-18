@@ -47,6 +47,7 @@ A waterfall of the services systemd started during boot, read like the Network t
 - **Bars share one time axis**, counted from power on like the headline. Bars that overlap on the time axis ran at the same time.
 - **A bar that fades out** was still starting when the chart ends (at the login screen, by default).
 - **Colored bars held up the login screen:** they form the critical chain that `systemd-analyze critical-chain` reports. Gray bars ran alongside without delaying it.
+- **Service names and their times are colored by boot stage:** Early boot, System startup or After login screen, using the same stage colors as the bar. The legend names the colors, and each row's tooltip and screen reader text name its stage.
 - **With "Until all services finished"**, a vertical line marks when the login screen appeared.
 - **Hover a row** to see the full unit name, when it started and how long it took.
 
@@ -104,7 +105,7 @@ When it loads, the widget runs one read-only command: `systemctl show` for the b
 ## Accessibility
 
 - **Themes:** text uses the colors of your Plasma theme. The bar uses two color sets, one for light themes and one for dark themes, picked automatically. Both sets were checked for color-blind separation and contrast.
-- **Color is never the only cue:** every stage has its name and time in the legend.
+- **Color is never the only cue:** every stage has its name and time in the legend, the service legend names the stage colors, and every service row names its stage in its tooltip and for screen readers. The light theme uses darker text shades so colored service names stay readable on white.
 - **Keyboard:** Tab moves between boots, Enter opens one, and Escape, Backspace or Alt+Left goes back. Focus returns to the boot you opened.
 - **Screen readers** get every stage and its time as text, each boot as text, and each service row as text.
 - **Motion:** the page slide follows Plasma's animation speed setting, so turning animations off in System Settings turns it off here too.

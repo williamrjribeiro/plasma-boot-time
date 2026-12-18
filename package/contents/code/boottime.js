@@ -26,6 +26,10 @@ var MAX_HISTORY = 30;
 // (light on #ffffff, dark on the Sweet/Dr460nized surface #181b28).
 var PALETTE_LIGHT = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"];
 var PALETTE_DARK = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23"];
+// The same six hues, darkened for text on a light surface (at least 5:1
+// contrast on #ffffff). The dark palette above already reads well on the dark
+// surface, so it is used for both bars and text there.
+var TEXT_PALETTE_LIGHT = ["#1d6eca", "#be470a", "#007b63", "#916400", "#d21c66", "#008015"];
 
 function parseKeyValues(text) {
     var result = {};
@@ -127,6 +131,26 @@ function slowestFirst(parts) {
 function stageColor(colors, key) {
     var slot = STAGES.indexOf(key);
     return slot >= 0 && colors ? colors[slot] : undefined;
+}
+
+// The boot stage a service belongs to, from the moment it started (on the
+// chart's clock, milliseconds since the kernel started). Units that started
+// before systemd's main system takes over ran in the initramfs (Early boot).
+// Units that started after the login screen are "after"; without a login
+// screen, everything in the main system counts as "system". Two units that
+// start at the same moment always get the same stage.
+function unitStage(startMs, report) {
+    var marks = report && report.marks;
+    if (!marks) {
+        return null;
+    }
+    if (marks.userspace !== null && marks.userspace !== undefined && startMs < marks.userspace) {
+        return "initrd";
+    }
+    if (marks.login !== null && marks.login !== undefined && startMs >= marks.login) {
+        return "after";
+    }
+    return "system";
 }
 
 // Time to the login screen of a history entry, or its whole startup when
@@ -236,8 +260,10 @@ function reportFromEntry(entry) {
         loginMs: hasLogin ? entry.loginMs : null,
         totalMs: total,
         marks: {
-            initrd: null,
-            userspace: null,
+            // Kernel start to initrd, then initrd to userspace (the kernel and
+            // initrd stages), so saved boots classify services like live ones.
+            initrd: segs[2].ms,
+            userspace: segs[2].ms + segs[3].ms,
             login: hasLogin ? entry.loginMs - beforeKernel : null,
             finish: total - beforeKernel
         }

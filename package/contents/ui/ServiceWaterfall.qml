@@ -24,6 +24,10 @@ ColumnLayout {
   property var report: null
   property var services: null
 
+  readonly property bool hasLogin: report !== null && report.marks.login !== null
+                                  && report.marks.login !== undefined
+  // Stages a service can start in, for the colored-name legend.
+  readonly property var unitStages: hasLogin ? ["initrd", "system", "after"] : ["initrd", "system"]
   readonly property bool untilLogin: Plasmoid.configuration.serviceRange === 0
                                      && report !== null && report.marks.login !== null
   readonly property real endMs: !report ? 0
@@ -60,6 +64,12 @@ ColumnLayout {
   // x of a moment on the plot (ms since the kernel started).
   function xOf(ms) {
     return plotX + plotWidth * (Math.min(Math.max(ms, fromMs), endMs) - fromMs) / spanMs;
+  }
+
+  // Text color for a service, from the stage it started in.
+  function stageTextColor(startMs) {
+    return BootTime.stageColor(root.stageTextColors, BootTime.unitStage(startMs, chart.report))
+           || Kirigami.Theme.textColor;
   }
 
   spacing: Kirigami.Units.smallSpacing
@@ -156,6 +166,8 @@ ColumnLayout {
 
           required property var modelData
           required property int index
+          readonly property string stage: BootTime.unitStage(modelData.startMs, chart.report)
+          readonly property color textColor: chart.stageTextColor(modelData.startMs)
 
           y: index * chart.rowHeight
           width: parent.width
@@ -163,10 +175,10 @@ ColumnLayout {
 
           Accessible.role: Accessible.ListItem
           Accessible.name: (modelData.critical
-            ? i18nc("@info accessible row: unit, start, duration", "%1, started at %2, took %3, held up the login screen",
-                    modelData.label, root.seconds(chart.offsetMs + modelData.startMs), root.duration(modelData.ms))
-            : i18nc("@info accessible row: unit, start, duration", "%1, started at %2, took %3",
-                    modelData.label, root.seconds(chart.offsetMs + modelData.startMs), root.duration(modelData.ms)))
+            ? i18nc("@info accessible row: unit, stage, start, duration", "%1, %2, started at %3, took %4, held up the login screen",
+                    modelData.label, root.stageNames[row.stage], root.seconds(chart.offsetMs + modelData.startMs), root.duration(modelData.ms))
+            : i18nc("@info accessible row: unit, stage, start, duration", "%1, %2, started at %3, took %4",
+                    modelData.label, root.stageNames[row.stage], root.seconds(chart.offsetMs + modelData.startMs), root.duration(modelData.ms)))
 
           // Zebra stripes help the eye follow a row from name to bar.
           Rectangle {
@@ -180,6 +192,7 @@ ColumnLayout {
             height: parent.height
             verticalAlignment: Text.AlignVCenter
             text: row.modelData.label
+            color: row.textColor
             font.pointSize: Kirigami.Theme.smallFont.pointSize
             elide: Text.ElideRight
           }
@@ -223,6 +236,7 @@ ColumnLayout {
             height: parent.height
             verticalAlignment: Text.AlignVCenter
             text: root.duration(row.modelData.ms)
+            color: row.textColor
             font.pointSize: Kirigami.Theme.smallFont.pointSize
             font.features: { "tnum": 1 }
           }
@@ -233,9 +247,10 @@ ColumnLayout {
 
           QQC2.ToolTip.visible: hover.hovered
           QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-          QQC2.ToolTip.text: i18nc("@info:tooltip unit name, start time, duration",
-                                   "%1\nStarted at %2, took %3",
-                                   modelData.name, root.seconds(chart.offsetMs + modelData.startMs),
+          QQC2.ToolTip.text: i18nc("@info:tooltip unit name, boot stage, start time, duration",
+                                   "%1\n%2\nStarted at %3, took %4",
+                                   modelData.name, root.stageNames[row.stage],
+                                   root.seconds(chart.offsetMs + modelData.startMs),
                                    root.duration(modelData.ms))
         }
       }
@@ -298,6 +313,29 @@ ColumnLayout {
       PlasmaComponents.Label {
         text: i18nc("@label legend: the vertical line marks this moment", "Login screen (%1)",
                     root.seconds(chart.offsetMs + chart.loginMs))
+        font.pointSize: Kirigami.Theme.smallFont.pointSize
+      }
+    }
+  }
+
+  // Service names have the color of the stage they started in.
+  Flow {
+    Layout.fillWidth: true
+    visible: chart.rows.length > 0
+    spacing: Kirigami.Units.largeSpacing
+
+    PlasmaComponents.Label {
+      text: i18nc("@label legend: colored service names", "Service names are colored by boot stage:")
+      font.pointSize: Kirigami.Theme.smallFont.pointSize
+      opacity: 0.8
+    }
+    Repeater {
+      model: chart.unitStages
+
+      PlasmaComponents.Label {
+        required property string modelData
+        text: root.stageNames[modelData]
+        color: BootTime.stageColor(root.stageTextColors, modelData)
         font.pointSize: Kirigami.Theme.smallFont.pointSize
       }
     }
