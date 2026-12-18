@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: Boot Time 0.1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/williamrjribeiro/plasma-boot-time/"
 "issues\n"
-"POT-Creation-Date: 2026-12-17 22:48+0000\n"
+"POT-Creation-Date: 2026-12-18 09:59+0000\n"
 "PO-Revision-Date: 2026-12-17 14:00+0000\n"
 "Last-Translator: Boot Time contributors\n"
 "Language-Team: German\n"
@@ -40,7 +40,9 @@ msgstr "Datum"
 
 #: contents/ui/configGeneral.qml
 msgid "Stages and services in the order they started, the newest boot first."
-msgstr "Phasen und Dienste in der Reihenfolge ihres Starts, der neueste Systemstart zuerst."
+msgstr ""
+"Phasen und Dienste in der Reihenfolge ihres Starts, der neueste Systemstart "
+"zuerst."
 
 #: contents/ui/configGeneral.qml
 msgid "The slowest stages, services and boots first."
@@ -202,6 +204,16 @@ msgstr "%1 ms"
 msgctxt "@title widget name"
 msgid "Boot Time"
 msgstr "Startzeit"
+
+#: contents/ui/main.qml
+msgctxt "@info notification"
+msgid "Boot report copied to the clipboard."
+msgstr "Startbericht in die Zwischenablage kopiert."
+
+#: contents/ui/main.qml
+msgctxt "@action:inmenu"
+msgid "Copy Boot Report"
+msgstr "Startbericht kopieren"
 
 #: contents/ui/main.qml
 msgid "Login screen after %1"

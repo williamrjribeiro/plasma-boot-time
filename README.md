@@ -78,9 +78,22 @@ Then right-click the desktop, choose **Add or Manage Widgets**, and drag **Boot 
 
 To remove it: `make uninstall`.
 
+## Copy a boot report
+
+Right-click the widget and choose **Copy Boot Report**. The widget puts a short Markdown report on the clipboard, with all its timings in one CSV block. Paste it into a spreadsheet, a bug report or an AI assistant to find out why your computer boots slowly.
+
+- **The report is data only.** It has no advice. You decide what to ask, and what to change.
+- **It always has the same sections, in the same order:** System, Latest boot, Critical chain, Columns, Stages, Notes and Data. The first line of the System table names the format version (`boot-time-report/1`), so tools can check it.
+- **The CSV block** lists the six stages of every saved boot, and every unit of the latest boot that took 1 ms or more, measured from power on. The **Columns** section defines each column. Boot IDs use the same format as `journalctl --list-boots`, so `journalctl -b <boot_id>` opens that boot's log.
+- **It is always in English,** so any tool or assistant can read it. The menu item and the notification are translated.
+- **What it includes:** your operating system, kernel and systemd versions, unit names (which can include disk UUIDs, mount points and your user ID, such as `user@1000`) and boot times. It does not include your user name or host name. Read it before you share it.
+- **It stays on your computer.** The widget only writes to the clipboard. Nothing is sent anywhere.
+
+See [docs/sample-report.md](docs/sample-report.md) for a full example. The prose is wrapped at 80 columns and passes [markdownlint](https://github.com/DavidAnson/markdownlint), with long lines allowed only in tables and the CSV block.
+
 ## How it works
 
-When it loads, the widget runs one read-only command: `systemctl show` for the boot timestamps that systemd records on every boot. When service start times are on, it also runs `systemd-analyze plot --json=short` and `systemd-analyze critical-chain` once startup has finished. It needs no root access, no background service and no network. It checks again every few seconds until systemd reports that startup finished, then saves that boot in its own settings, keyed by the kernel's boot ID.
+When it loads, the widget runs one read-only command: `systemctl show` for the boot timestamps that systemd records on every boot. When service start times are on, it also runs `systemd-analyze plot --json=short` and `systemd-analyze critical-chain` once startup has finished. It needs no root access, no background service and no network. It checks again every few seconds until systemd reports that startup finished, then saves that boot in its own settings, keyed by the kernel's boot ID. **Copy Boot Report** also reads `/etc/os-release`, `uname -r` and `systemctl --version`.
 
 ## Accessibility
 
@@ -110,6 +123,7 @@ make package    # build the .plasmoid file for the KDE Store
 - `package/contents/code/boottime.js`: all timing logic, with no Qt dependencies, covered by `tests/`.
 - `package/contents/ui/`: the QML interface (`main.qml`, `FullView.qml`, `CompactView.qml`, `StageBar.qml`, `ServiceWaterfall.qml`, `configGeneral.qml`).
 - `tests/services-sample.txt`: real `systemd-analyze` output used by the tests.
+- `docs/sample-report.md`: the reference boot report. A test compares `buildReport()` with it. After a deliberate format change, bump `REPORT_FORMAT` in `boottime.js` and run `UPDATE_SAMPLE=1 make test`.
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/#summary), as in Garuda Linux's projects. Code style is in `.editorconfig`.
 

@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: Boot Time 0.1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/williamrjribeiro/plasma-boot-time/"
 "issues\n"
-"POT-Creation-Date: 2026-12-17 22:48+0000\n"
+"POT-Creation-Date: 2026-12-18 09:59+0000\n"
 "PO-Revision-Date: 2026-12-17 14:00+0000\n"
 "Last-Translator: Boot Time contributors\n"
 "Language-Team: Portuguese\n"
@@ -40,7 +40,9 @@ msgstr "Data"
 
 #: contents/ui/configGeneral.qml
 msgid "Stages and services in the order they started, the newest boot first."
-msgstr "Etapas e serviços pela ordem em que começaram, o arranque mais recente primeiro."
+msgstr ""
+"Etapas e serviços pela ordem em que começaram, o arranque mais recente "
+"primeiro."
 
 #: contents/ui/configGeneral.qml
 msgid "The slowest stages, services and boots first."
@@ -143,14 +145,18 @@ msgctxt "@title history sorted by date"
 msgid "Time to login screen, last boot"
 msgid_plural "Time to login screen, last %1 boots, newest first"
 msgstr[0] "Tempo até ao ecrã de início de sessão, último arranque"
-msgstr[1] "Tempo até ao ecrã de início de sessão, últimos %1 arranques, do mais recente para o mais antigo"
+msgstr[1] ""
+"Tempo até ao ecrã de início de sessão, últimos %1 arranques, do mais recente "
+"para o mais antigo"
 
 #: contents/ui/FullView.qml
 msgctxt "@title history sorted by duration"
 msgid "Time to login screen, last boot"
 msgid_plural "Time to login screen, last %1 boots, slowest first"
 msgstr[0] "Tempo até ao ecrã de início de sessão, último arranque"
-msgstr[1] "Tempo até ao ecrã de início de sessão, últimos %1 arranques, da mais lenta para a mais rápida"
+msgstr[1] ""
+"Tempo até ao ecrã de início de sessão, últimos %1 arranques, da mais lenta "
+"para a mais rápida"
 
 #: contents/ui/FullView.qml
 msgctxt "@info:tooltip stage name and duration"
@@ -202,6 +208,16 @@ msgstr "%1 ms"
 msgctxt "@title widget name"
 msgid "Boot Time"
 msgstr "Tempo de arranque"
+
+#: contents/ui/main.qml
+msgctxt "@info notification"
+msgid "Boot report copied to the clipboard."
+msgstr "Relatório de arranque copiado para a área de transferência."
+
+#: contents/ui/main.qml
+msgctxt "@action:inmenu"
+msgid "Copy Boot Report"
+msgstr "Copiar relatório de arranque"
 
 #: contents/ui/main.qml
 msgid "Login screen after %1"

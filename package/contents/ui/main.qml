@@ -4,6 +4,8 @@
 import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import org.kde.kquickcontrolsaddons as KQuickControlsAddons
+import org.kde.notification
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
 import org.kde.plasma.plasma5support as Plasma5Support
@@ -23,6 +25,8 @@ PlasmoidItem {
   property bool servicesFailed: false
   property int servicesRetries: 0
   readonly property bool wantServices: Plasmoid.configuration.showServices
+  // True while "Copy Boot Report" reads the system details and unit timings.
+  property bool exporting: false
   // How every chart is ordered: BootTime.SORT_DURATION or BootTime.SORT_DATE.
   readonly property int sortBy: Plasmoid.configuration.sortBy
   // The latest boots (as many as the settings ask for), in that order.
@@ -83,6 +87,31 @@ PlasmoidItem {
 
   onWantServicesChanged: refreshServices()
 
+  // Builds the boot report (Markdown with the data as CSV) and puts it on the
+  // clipboard. Reads fresh unit timings, so it works with the waterfall off.
+  function copyReport() {
+    if (!report || exporting) {
+      return;
+    }
+    exporting = true;
+    executable.connectSource(BootTime.EXPORT_COMMAND);
+  }
+
+  function handleExportOutput(stdout) {
+    exporting = false;
+    const markdown = BootTime.buildReport({
+      version: Plasmoid.metaData.version,
+      now: Math.floor(Date.now() / 1000),
+      tzOffset: epoch => -new Date(epoch * 1000).getTimezoneOffset(),
+      info: BootTime.parseReportInfo(stdout),
+      report: report,
+      history: BootTime.parseHistory(Plasmoid.configuration.history),
+      services: BootTime.parseServices(stdout)
+    });
+    clipboard.content = markdown;
+    copiedNotification.sendEvent();
+  }
+
   function handleOutput(exitCode, stdout) {
     const next = BootTime.computeReport(BootTime.parseKeyValues(stdout));
     failed = exitCode !== 0 || !next.ok;
@@ -114,6 +143,8 @@ PlasmoidItem {
       disconnectSource(sourceName);
       if (sourceName === BootTime.SERVICES_COMMAND) {
         root.handleServicesOutput(data["exit code"], data["stdout"]);
+      } else if (sourceName === BootTime.EXPORT_COMMAND) {
+        root.handleExportOutput(data["stdout"]);
       } else {
         root.handleOutput(data["exit code"], data["stdout"]);
       }
@@ -131,6 +162,28 @@ PlasmoidItem {
     interval: 5000
     onTriggered: root.refreshServices()
   }
+
+  KQuickControlsAddons.Clipboard {
+    id: clipboard
+  }
+
+  Notification {
+    id: copiedNotification
+    componentName: "plasma_workspace"
+    eventId: "notification"
+    iconName: "edit-copy"
+    title: i18nc("@title widget name", "Boot Time")
+    text: i18nc("@info notification", "Boot report copied to the clipboard.")
+  }
+
+  Plasmoid.contextualActions: [
+    PlasmaCore.Action {
+      text: i18nc("@action:inmenu", "Copy Boot Report")
+      icon.name: "edit-copy"
+      enabled: root.report !== null && !root.exporting
+      onTriggered: root.copyReport()
+    }
+  ]
 
   Component.onCompleted: refresh()
 

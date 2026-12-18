@@ -2,7 +2,7 @@
 // Run with: node --test tests/
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 
 // boottime.js is a QML ".pragma library" file; drop that line and evaluate it.
 const source = readFileSync(new URL("../package/contents/code/boottime.js", import.meta.url), "utf8")
@@ -10,7 +10,9 @@ const source = readFileSync(new URL("../package/contents/code/boottime.js", impo
 const names = ["COMMAND", "STAGES", "PALETTE_LIGHT", "PALETTE_DARK", "parseKeyValues", "computeReport",
     "visibleSegments", "sumMs", "historyEntry", "parseHistory", "mergeHistory", "entrySegments", "loginSegments", "MAX_HISTORY", "isDark",
     "SERVICES_COMMAND", "parseServices", "buildWaterfall", "axisTicks", "unitLabel",
-    "slowestFirst", "slowestBoots", "entryLoginMs", "SORT_DURATION", "SORT_DATE", "sortParts", "sortBoots"];
+    "slowestFirst", "slowestBoots", "entryLoginMs", "SORT_DURATION", "SORT_DATE", "sortParts", "sortBoots",
+    "REPORT_FORMAT", "INFO_COMMAND", "EXPORT_COMMAND", "parseReportInfo", "isoTime", "journalBootId", "csvField",
+    "markdownTable", "wrapText", "buildReport"];
 const BT = new Function(`${source}\nreturn { ${names.join(", ")} };`)();
 
 // Real output captured on a Garuda boot (GRUB, dracut initrd, Plasma Login).
@@ -234,4 +236,159 @@ test("sort by date: stages and services as they started, newest boot first", () 
         assert.ok(byDate[i].startMs >= byDate[i - 1].startMs, "sorted by start time");
     }
     assert.notDeepEqual(byDate.map((r) => r.name), byTime.map((r) => r.name));
+});
+
+// ---------------------------------------------------------------------------
+// Boot report
+
+const REPORT_HISTORY = [
+    { id: "5c2e9a10-1111-4222-8333-944455556666", epoch: 1797426000, loginMs: 11300, ms: [3740, 720, 1880, 2020, 2940, 4100] },
+    { id: "7d3f0b21-aaaa-4bbb-8ccc-9ddddeeeefff", epoch: 1797340000, loginMs: null, ms: [3700, 900, 1000, 1500, 3000, 0] }
+];
+const INFO_OUTPUT = "ReportOs=Garuda Linux\nReportKernel=7.3.9-1-garuda\nReportSystemd=262 (262.2-1-arch)\n\n";
+
+function sampleReport(withServices = true) {
+    return BT.buildReport({
+        version: "0.4.0",
+        now: 1797600000,
+        tzOffset: () => -180,
+        info: BT.parseReportInfo(INFO_OUTPUT + SERVICES),
+        report: BT.computeReport(BT.parseKeyValues(SAMPLE)),
+        history: REPORT_HISTORY,
+        services: withServices ? BT.parseServices(INFO_OUTPUT + SERVICES) : null
+    });
+}
+
+function csvBlock(md) {
+    const m = md.match(/\n```csv\n([\s\S]*?)\n```\n$/);
+    assert.ok(m, "the report ends with one csv block");
+    return m[1].split("\n").map((line) => line.split(","));
+}
+
+const HEADINGS = ["# Boot Time report", "## System", "## Latest boot", "## Critical chain", "## Columns",
+    "## Stages", "## Notes", "## Data"];
+
+test("report: the same fixed sections, in order, with or without unit timings", () => {
+    for (const md of [sampleReport(true), sampleReport(false)]) {
+        assert.deepEqual(md.split("\n").filter((l) => l.startsWith("#")), HEADINGS);
+        assert.ok(md.endsWith("```\n") && !md.endsWith("\n\n"), "one final newline");
+        assert.doesNotMatch(md, /\n\n\n/, "no double blank lines");
+        assert.doesNotMatch(md, /[ \t]$/m, "no trailing spaces");
+        assert.doesNotMatch(md, /\r/, "LF line endings");
+        // Prose wraps at 80 columns; only table rows and the csv block may be longer.
+        const csvStart = md.split("\n").indexOf("```csv");
+        md.split("\n").slice(0, csvStart).forEach((l) => {
+            assert.ok(l.length <= 80 || l.startsWith("| "), `line too long: ${l}`);
+        });
+        // Every heading, table, list and fence has a blank line before and after it.
+        const lines = md.split("\n");
+        lines.forEach((l, i) => {
+            if (l.startsWith("#") && i > 0) assert.equal(lines[i - 1], "", `blank line before ${l}`);
+            if (l.startsWith("#")) assert.equal(lines[i + 1], "", `blank line after ${l}`);
+        });
+    }
+});
+
+test("report: tables are padded so the columns line up as plain text", () => {
+    const md = sampleReport();
+    const tables = md.split("\n\n").filter((b) => b.startsWith("| "));
+    assert.equal(tables.length, 4, "System, Latest boot, Columns, Stages");
+    for (const t of tables) {
+        const lines = t.split("\n");
+        assert.match(lines[1], /^\| -+( \| -+)* \|$/, "header rule");
+        assert.equal(new Set(lines.map((l) => l.length)).size, 1, "every row has the same width");
+    }
+    assert.match(md, /\| Report format +\| `boot-time-report\/1` +\|/);
+    assert.match(md, /\| Exported at +\| 2026-12-18T10:20:00-03:00 +\|/);
+    assert.match(md, /\| Boot ID +\| `a31f71902f6b45c7913eef8ab8b529a7` +\|/);
+    assert.match(md, /\| Login screen +\| `plasmalogin.service` +\|/);
+    assert.match(md, /\| Power on to login screen +\| 8905 ms +\|/);
+});
+
+test("report: csv holds every boot's stages and the latest boot's units", () => {
+    const rows = csvBlock(sampleReport());
+    assert.deepEqual(rows[0], ["boot_id", "boot_time", "kind", "name", "start_ms", "duration_ms", "critical"]);
+    const data = rows.slice(1);
+    for (const r of data) {
+        assert.equal(r.length, 7, r.join(","));
+        assert.match(r[0], /^[0-9a-f]{32}$/);
+        assert.match(r[1], /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/);
+        assert.match(r[4], /^\d+$/);
+        assert.match(r[5], /^\d+$/);
+        assert.ok(r[2] === "stage" ? r[6] === "" : r[2] === "unit" && /^(true|false)$/.test(r[6]), r.join(","));
+    }
+    // Newest boot first; six stages per boot, in boot order, back to back.
+    const boots = [...new Set(data.map((r) => r[0]))];
+    assert.deepEqual(boots, ["a31f71902f6b45c7913eef8ab8b529a7", "5c2e9a10111142228333944455556666",
+        "7d3f0b21aaaa4bbb8ccc9ddddeeeefff"]);
+    for (const id of boots) {
+        const stages = data.filter((r) => r[0] === id && r[2] === "stage");
+        assert.deepEqual(stages.map((r) => r[3]), BT.STAGES);
+        stages.slice(1).forEach((r, i) => assert.equal(+r[4], +stages[i][4] + +stages[i][5], "stages follow each other"));
+    }
+    const latest = data.filter((r) => r[0] === boots[0]);
+    assert.equal(latest.filter((r) => r[2] === "stage").map((r) => +r[5]).join(), "3735,958,950,1316,1946,4145");
+    // Units: only for the latest boot, by start time, on the power-on clock.
+    const units = data.filter((r) => r[2] === "unit");
+    assert.ok(units.length > 50);
+    assert.ok(units.every((r) => r[0] === boots[0]));
+    units.slice(1).forEach((r, i) => assert.ok(+r[4] >= +units[i][4], "by start time"));
+    const nm = units.find((r) => r[3] === "NetworkManager.service");
+    // critical-chain printed "NetworkManager.service @1.633s +228ms", counted from userspace (2266 ms).
+    assert.ok(Math.abs(+nm[4] - (3735 + 958 + 2266 + 1633)) <= 1, nm.join(","));
+    assert.ok(Math.abs(+nm[5] - 228) <= 1, nm.join(","));
+    assert.equal(nm[6], "true");
+    assert.equal(units.find((r) => r[3] === "coolercontrold.service")[6], "false");
+    assert.ok(units.some((r) => r[3] === "dev-nvme0n1p2.device"), "devices on the critical chain are kept");
+    assert.ok(!units.some((r) => r[3].endsWith(".target") || r[3].endsWith(".slice")));
+});
+
+test("report: the critical chain is an ordered list, from the login screen back", () => {
+    const md = sampleReport();
+    const chain = md.split("## Critical chain\n\n")[1].split("\n\n## ")[0].split("\n\n")[1].split("\n");
+    assert.equal(chain[0], "1. `plasmalogin.service`");
+    assert.equal(chain[1], "2. `systemd-user-sessions.service`");
+    chain.forEach((l, i) => assert.match(l, new RegExp(`^${i + 1}\\. \`[^\`]+\`$`)));
+});
+
+test("report: without unit timings it says so and keeps the stages", () => {
+    const md = sampleReport(false);
+    assert.match(md, /## Critical chain\n\nNot available: /);
+    assert.match(md, /- No unit rows: /);
+    const rows = csvBlock(md).slice(1);
+    assert.equal(rows.length, 3 * BT.STAGES.length);
+});
+
+test("report: helpers", () => {
+    assert.equal(BT.isoTime(0, 0), "");
+    assert.equal(BT.isoTime(1797500000, 0), "2026-12-17T09:33:20+00:00");
+    assert.equal(BT.isoTime(1797500000, 330), "2026-12-17T15:03:20+05:30");
+    assert.equal(BT.isoTime(1797500000, -570), "2026-12-17T00:03:20-09:30");
+    assert.equal(BT.journalBootId("a31f7190-2f6b-45c7-913e-ef8ab8b529a7"), "a31f71902f6b45c7913eef8ab8b529a7");
+    assert.equal(BT.csvField("plain"), "plain");
+    assert.equal(BT.csvField('a,"b"'), '"a,""b"""');
+    assert.equal(BT.csvField(null), "");
+    assert.equal(BT.markdownTable(["A", "Bb"], [["x|y", "1"]]), "| A    | Bb  |\n| ---- | --- |\n| x\\|y | 1   |");
+    assert.deepEqual(BT.parseReportInfo(INFO_OUTPUT + SERVICES),
+        { os: "Garuda Linux", kernel: "7.3.9-1-garuda", systemd: "262 (262.2-1-arch)" });
+    assert.equal(BT.wrapText("aaa bbb", "- ", "  "), "- aaa bbb");
+    assert.equal(BT.wrapText(Array(30).fill("word").join(" "), "- ", "  ").split("\n")
+        .map((l) => l.length).join(), "76,76");
+    assert.deepEqual(BT.parseReportInfo(""), { os: "", kernel: "", systemd: "" });
+    assert.ok(BT.parseServices(INFO_OUTPUT + SERVICES).ok, "service timings still parse after the info lines");
+});
+
+test("the export command only reads data", () => {
+    assert.ok(BT.EXPORT_COMMAND.endsWith(BT.SERVICES_COMMAND));
+    assert.doesNotMatch(BT.EXPORT_COMMAND, /sudo|pkexec|\brm\b|>\s*\/(?!dev\/null)|\. \/etc/);
+});
+
+// docs/sample-report.md is the reference for the format. Regenerate it with
+// UPDATE_SAMPLE=1 make test after a deliberate change (and bump REPORT_FORMAT).
+test("report: matches docs/sample-report.md", () => {
+    const url = new URL("../docs/sample-report.md", import.meta.url);
+    if (process.env.UPDATE_SAMPLE) {
+        writeFileSync(url, sampleReport());
+    }
+    assert.equal(sampleReport(), readFileSync(url, "utf8"));
 });

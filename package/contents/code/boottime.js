@@ -356,3 +356,217 @@ function axisTicks(fromMs, toMs, widthPx, minGapPx) {
     }
     return ticks;
 }
+
+// ---------------------------------------------------------------------------
+// Boot report: a short Markdown document with all the data in one CSV block,
+// to paste into a spreadsheet, a bug report or an AI assistant. The report
+// is always in English with a fixed structure, so tools can read it; bump
+// REPORT_FORMAT whenever a section, column or meaning changes.
+
+var REPORT_FORMAT = "boot-time-report/1";
+
+// System details for the report, then the service timings. Read-only, no root.
+// Prints ReportOs=, ReportKernel= and ReportSystemd= lines first.
+var INFO_COMMAND =
+    "printf 'ReportOs=%s\\n' \"$(sed -n 's/^PRETTY_NAME=//p' /etc/os-release 2>/dev/null | tr -d '\\\"')\";"
+    + " printf 'ReportKernel=%s\\n' \"$(uname -r)\";"
+    + " printf 'ReportSystemd=%s\\n' \"$(systemctl --version | sed -n '1s/^systemd //p')\"";
+var EXPORT_COMMAND = INFO_COMMAND + "; echo; " + SERVICES_COMMAND;
+
+// The KEY=VALUE lines printed by INFO_COMMAND (before the service timings).
+function parseReportInfo(text) {
+    var kv = parseKeyValues(String(text || "").split(/\n\[/)[0]);
+    return { os: kv.ReportOs || "", kernel: kv.ReportKernel || "", systemd: kv.ReportSystemd || "" };
+}
+
+// "2026-12-17T20:04:12-03:00" for a Unix time in seconds and a UTC offset
+// in minutes (east positive, as Qt and ISO 8601 count it).
+function isoTime(epochSec, offsetMin) {
+    if (!(epochSec > 0)) {
+        return "";
+    }
+    var d = new Date((epochSec + offsetMin * 60) * 1000);
+    function two(n) { return (n < 10 ? "0" : "") + n; }
+    var abs = Math.abs(offsetMin);
+    return d.getUTCFullYear() + "-" + two(d.getUTCMonth() + 1) + "-" + two(d.getUTCDate())
+        + "T" + two(d.getUTCHours()) + ":" + two(d.getUTCMinutes()) + ":" + two(d.getUTCSeconds())
+        + (offsetMin < 0 ? "-" : "+") + two(Math.floor(abs / 60)) + ":" + two(abs % 60);
+}
+
+// journalctl wants boot IDs without dashes, as "journalctl --list-boots" prints them.
+function journalBootId(id) {
+    return String(id || "").replace(/-/g, "");
+}
+
+// One CSV field (RFC 4180): quoted only when it holds a comma, quote or line break.
+function csvField(value) {
+    var s = value === null || value === undefined ? "" : String(value);
+    return /[",\r\n]/.test(s) ? "\"" + s.replace(/"/g, "\"\"") + "\"" : s;
+}
+
+// Wraps prose at 80 columns (tables and code blocks are left as they are).
+// The first line starts with firstPrefix, the others with restPrefix.
+function wrapText(text, firstPrefix, restPrefix) {
+    var words = String(text).split(/\s+/);
+    var lines = [];
+    var line = firstPrefix;
+    var empty = true;
+    for (var i = 0; i < words.length; i++) {
+        if (!empty && line.length + 1 + words[i].length > 80) {
+            lines.push(line);
+            line = restPrefix;
+            empty = true;
+        }
+        line += (empty ? "" : " ") + words[i];
+        empty = false;
+    }
+    lines.push(line);
+    return lines.join("\n");
+}
+
+function bullet(text) {
+    return wrapText(text, "- ", "  ");
+}
+
+// A Markdown table with padded columns, so it also reads well as plain text.
+function markdownTable(header, rows) {
+    function cell(v) { return String(v).replace(/\|/g, "\\|").replace(/[\r\n]+/g, " "); }
+    var all = [header].concat(rows).map(function (r) { return r.map(cell); });
+    var widths = header.map(function (_, c) {
+        return Math.max(3, Math.max.apply(null, all.map(function (r) { return r[c].length; })));
+    });
+    function line(r) {
+        return "| " + r.map(function (v, c) { return v + new Array(widths[c] - v.length + 1).join(" "); }).join(" | ") + " |";
+    }
+    var rule = "| " + widths.map(function (w) { return new Array(w + 1).join("-"); }).join(" | ") + " |";
+    return [line(all[0]), rule].concat(all.slice(1).map(line)).join("\n");
+}
+
+var REPORT_COLUMNS = [
+    ["`boot_id`", "Boot ID, as `journalctl --list-boots` prints it; `journalctl -b <boot_id>` shows that boot's log"],
+    ["`boot_time`", "When the kernel started, ISO 8601 with the UTC offset"],
+    ["`kind`", "`stage` for a boot stage, `unit` for a systemd unit"],
+    ["`name`", "Stage key (see Stages) or systemd unit name"],
+    ["`start_ms`", "Milliseconds from power on to the start"],
+    ["`duration_ms`", "Milliseconds it took"],
+    ["`critical`", "Units only: `true` when the unit is on the critical chain, otherwise `false`"]
+];
+
+var REPORT_STAGES = {
+    firmware: "UEFI or BIOS starts the hardware",
+    loader: "The bootloader (GRUB or systemd-boot) loads the kernel",
+    kernel: "The Linux kernel starts the hardware drivers",
+    initrd: "The initramfs finds and mounts the root file system",
+    system: "systemd starts services until the login screen (or until startup finished, without one)",
+    after: "Services still starting after the login screen appeared"
+};
+
+// Builds the report. input:
+//   version   - widget version
+//   now       - export time, Unix seconds
+//   tzOffset  - function (epochSec) -> local UTC offset in minutes
+//   info      - parseReportInfo() result
+//   report    - computeReport() result for the running boot
+//   history   - saved boots (parseHistory), any order
+//   services  - parseServices() result for the running boot, or null
+function buildReport(input) {
+    var report = input.report;
+    var tz = input.tzOffset || function () { return 0; };
+    function when(epoch) { return isoTime(epoch, tz(epoch)); }
+    function ms(v) { return v === null || v === undefined ? "Not available" : v + " ms"; }
+
+    var boots = input.history.slice();
+    if (report && report.ok && report.bootId) {
+        boots = mergeHistory(boots, historyEntry(report), boots.length + 1);
+    } else {
+        boots.sort(function (a, b) { return (b.epoch || 0) - (a.epoch || 0); });
+    }
+    var services = input.services && input.services.ok ? input.services : null;
+    var hasLogin = !!report && report.loginMs !== null;
+
+    var csv = [["boot_id", "boot_time", "kind", "name", "start_ms", "duration_ms", "critical"].join(",")];
+    var unitRows = 0;
+    for (var b = 0; b < boots.length; b++) {
+        var boot = boots[b];
+        var id = journalBootId(boot.id);
+        var bootTime = when(boot.epoch);
+        var start = 0;
+        for (var s = 0; s < STAGES.length; s++) {
+            var stageMs = boot.ms[s] || 0;
+            csv.push([id, bootTime, "stage", STAGES[s], start, stageMs, ""].map(csvField).join(","));
+            start += stageMs;
+        }
+        if (services && report && boot.id === report.bootId) {
+            var offset = report.segments[0].ms + report.segments[1].ms;
+            var units = buildWaterfall(services, { endMs: Infinity, minMs: 0, sortBy: SORT_DATE });
+            for (var u = 0; u < units.length; u++) {
+                csv.push([id, bootTime, "unit", units[u].name, Math.round(offset + units[u].startMs), units[u].ms,
+                          units[u].critical ? "true" : "false"].map(csvField).join(","));
+            }
+            unitRows = units.length;
+        }
+    }
+
+    var out = [];
+    out.push("# Boot Time report", "",
+             wrapText("Boot timings recorded by the Boot Time widget for KDE Plasma."
+                      + " All times are whole milliseconds.", "", ""), "");
+
+    out.push("## System", "", markdownTable(["Field", "Value"], [
+        ["Report format", "`" + REPORT_FORMAT + "`"],
+        ["Widget version", input.version || "Not available"],
+        ["Exported at", isoTime(input.now, tz(input.now))],
+        ["Operating system", input.info.os || "Not available"],
+        ["Kernel", input.info.kernel || "Not available"],
+        ["systemd", input.info.systemd || "Not available"]
+    ]), "");
+
+    out.push("## Latest boot", "");
+    if (report && report.ok) {
+        out.push(markdownTable(["Field", "Value"], [
+            ["Boot ID", "`" + journalBootId(report.bootId) + "`"],
+            ["Kernel started at", when(report.bootEpoch) || "Not available"],
+            ["Login screen", report.displayManager ? "`" + report.displayManager + ".service`" : "None"],
+            ["Power on to login screen", ms(report.loginMs)],
+            ["Power on to startup finished", report.finished ? ms(report.totalMs) : "Still starting"]
+        ]), "");
+    } else {
+        out.push("Not available: systemd reported no boot timestamps.", "");
+    }
+
+    out.push("## Critical chain", "");
+    if (services && services.chain.length > 0) {
+        out.push(wrapText("From `systemd-analyze critical-chain`, latest boot. Each unit waited for the one"
+                          + " after it, from " + (hasLogin ? "the login screen" : "the end of startup")
+                          + " back to the earliest.", "", ""), "");
+        for (var c = 0; c < services.chain.length; c++) {
+            out.push((c + 1) + ". `" + services.chain[c] + "`");
+        }
+        out.push("");
+    } else {
+        out.push(wrapText("Not available: systemd-analyze reports it only after startup finished.", "", ""), "");
+    }
+
+    out.push("## Columns", "", markdownTable(["Column", "Meaning"], REPORT_COLUMNS), "");
+
+    out.push("## Stages", "", markdownTable(["Key", "Stage"], STAGES.map(function (k) {
+        return ["`" + k + "`", REPORT_STAGES[k]];
+    })), "");
+
+    out.push("## Notes", "",
+             bullet("Rows are grouped by boot, newest first. Each boot lists its six stages in boot order,"
+                    + " then its units by start time."),
+             bullet("A stage of 0 ms did not happen or was not recorded, for example a boot without an initramfs."),
+             services
+                 ? bullet("Unit rows exist only for the latest boot (" + unitRows + " rows): services, mounts,"
+                          + " swaps, sockets and automounts that took 1 ms or more, and devices on the critical chain.")
+                 : bullet("No unit rows: systemd-analyze reports unit timings only after startup finished."),
+             bullet("Older boots come from the widget's own history, so boots where the widget did not run"
+                    + " are missing."),
+             "");
+
+    out.push("## Data", "", "```csv");
+    out = out.concat(csv);
+    out.push("```", "");
+    return out.join("\n");
+}

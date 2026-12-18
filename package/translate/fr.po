@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: Boot Time 0.1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/williamrjribeiro/plasma-boot-time/"
 "issues\n"
-"POT-Creation-Date: 2026-12-17 22:48+0000\n"
+"POT-Creation-Date: 2026-12-18 09:59+0000\n"
 "PO-Revision-Date: 2026-12-17 14:00+0000\n"
 "Last-Translator: Boot Time contributors\n"
 "Language-Team: French\n"
@@ -40,7 +40,9 @@ msgstr "Date"
 
 #: contents/ui/configGeneral.qml
 msgid "Stages and services in the order they started, the newest boot first."
-msgstr "Étapes et services dans l'ordre de leur démarrage, le démarrage le plus récent en premier."
+msgstr ""
+"Étapes et services dans l'ordre de leur démarrage, le démarrage le plus "
+"récent en premier."
 
 #: contents/ui/configGeneral.qml
 msgid "The slowest stages, services and boots first."
@@ -143,14 +145,18 @@ msgctxt "@title history sorted by date"
 msgid "Time to login screen, last boot"
 msgid_plural "Time to login screen, last %1 boots, newest first"
 msgstr[0] "Temps jusqu'à l'écran de connexion, dernier démarrage"
-msgstr[1] "Temps jusqu'à l'écran de connexion, %1 derniers démarrages, du plus récent au plus ancien"
+msgstr[1] ""
+"Temps jusqu'à l'écran de connexion, %1 derniers démarrages, du plus récent "
+"au plus ancien"
 
 #: contents/ui/FullView.qml
 msgctxt "@title history sorted by duration"
 msgid "Time to login screen, last boot"
 msgid_plural "Time to login screen, last %1 boots, slowest first"
 msgstr[0] "Temps jusqu'à l'écran de connexion, dernier démarrage"
-msgstr[1] "Temps jusqu'à l'écran de connexion, %1 derniers démarrages, du plus lent au plus rapide"
+msgstr[1] ""
+"Temps jusqu'à l'écran de connexion, %1 derniers démarrages, du plus lent au "
+"plus rapide"
 
 #: contents/ui/FullView.qml
 msgctxt "@info:tooltip stage name and duration"
@@ -202,6 +208,16 @@ msgstr "%1 ms"
 msgctxt "@title widget name"
 msgid "Boot Time"
 msgstr "Temps de démarrage"
+
+#: contents/ui/main.qml
+msgctxt "@info notification"
+msgid "Boot report copied to the clipboard."
+msgstr "Rapport de démarrage copié dans le presse-papiers."
+
+#: contents/ui/main.qml
+msgctxt "@action:inmenu"
+msgid "Copy Boot Report"
+msgstr "Copier le rapport de démarrage"
 
 #: contents/ui/main.qml
 msgid "Login screen after %1"
