@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Boot Time 0.1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/williamrjribeiro/plasma-boot-time/issues\n"
-"POT-Creation-Date: 2026-12-18 12:29+0000\n"
+"POT-Creation-Date: 2026-12-18 12:35+0000\n"
 "PO-Revision-Date: 2026-12-17 14:00+0000\n"
 "Last-Translator: Boot Time contributors\n"
 "Language-Team: Portuguese (Brazil)\n"
@@ -258,8 +258,8 @@ msgstr "Lendo os tempos dos serviços…"
 
 #: contents/ui/ServiceWaterfall.qml
 msgctxt "@title:column"
-msgid "Service"
-msgstr "Serviço"
+msgid "Boot stages"
+msgstr "Etapas de inicialização"
 
 #: contents/ui/ServiceWaterfall.qml
 msgctxt "@label time axis, seconds since power on"
@@ -270,6 +270,25 @@ msgstr "%1 s"
 msgctxt "@title:column duration"
 msgid "Time"
 msgstr "Tempo"
+
+#: contents/ui/ServiceWaterfall.qml
+msgctxt "@info accessible row: boot stage, start, duration"
+msgid "%1, started at %2, took %3"
+msgstr "%1, iniciou em %2, levou %3"
+
+#: contents/ui/ServiceWaterfall.qml
+msgctxt "@info:tooltip boot stage, start time, duration"
+msgid ""
+"%1\n"
+"Started at %2, took %3"
+msgstr ""
+"%1\n"
+"Iniciou em %2, levou %3"
+
+#: contents/ui/ServiceWaterfall.qml
+msgctxt "@title:column"
+msgid "Services"
+msgstr "Serviços"
 
 #: contents/ui/ServiceWaterfall.qml
 msgctxt "@info accessible row: unit, stage, start, duration"

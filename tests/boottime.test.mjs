@@ -13,7 +13,7 @@ const names = ["COMMAND", "STAGES", "PALETTE_LIGHT", "PALETTE_DARK", "TEXT_PALET
     "compactServices", "parseServiceStore", "pruneServiceStore", "mergeServiceStore", "reportFromEntry",
     "MAX_SERVICES_BOOTS",
     "slowestFirst", "entryLoginMs", "entryTotalMs", "SORT_DURATION", "SORT_DATE", "MAX_LIST", "listBoots",
-    "stageColor", "unitStage",
+    "stageColor", "unitStage", "stageRows",
     "REPORT_FORMAT", "INFO_COMMAND", "EXPORT_COMMAND", "parseReportInfo", "isoTime", "journalBootId", "csvField",
     "markdownTable", "wrapText", "buildReport"];
 const BT = new Function(`${source}\nreturn { ${names.join(", ")} };`)();
@@ -153,6 +153,33 @@ test("unit stage: early boot before userspace, after login screen after it, else
     assert.equal(BT.unitStage(3000, noLogin), "system");
     assert.equal(BT.unitStage(9000, noLogin), "system");
     assert.equal(BT.unitStage(1000, null), null);
+});
+
+test("stage rows: every recorded stage in boot order, on the chart clock", () => {
+    const report = BT.computeReport(BT.parseKeyValues(SAMPLE));
+    const rows = BT.stageRows(report);
+    assert.deepEqual(rows.map((r) => r.key), BT.STAGES);
+    assert.deepEqual(rows.map((r) => r.ms), [3735, 958, 950, 1316, 1946, 4145]);
+    // Starts count from power on, shifted to the chart's kernel clock.
+    const offset = 3735 + 958;
+    assert.equal(rows[0].startMs + offset, 0);
+    assert.equal(rows[0].endMs + offset, 3735);
+    rows.forEach((r, i) => {
+        assert.equal(r.slot, i);
+        assert.equal(r.endMs - r.startMs, r.ms);
+        if (i > 0) {
+            assert.equal(r.startMs, rows[i - 1].endMs, "stages follow each other");
+        }
+    });
+    assert.equal(Math.round(rows[rows.length - 1].endMs), report.marks.finish);
+    // Archived boots give the same rows.
+    assert.deepEqual(BT.stageRows(BT.reportFromEntry(BT.historyEntry(report))), rows);
+    // Stages that did not happen are left out.
+    const noInitrd = BT.computeReport(BT.parseKeyValues(
+        SAMPLE.replace(/^InitRDTimestampMonotonic=.*$/m, "InitRDTimestampMonotonic=0")));
+    assert.deepEqual(BT.stageRows(noInitrd).map((r) => r.key), ["firmware", "loader", "kernel", "system", "after"]);
+    assert.deepEqual(BT.stageRows(null), []);
+    assert.deepEqual(BT.stageRows({ ok: false }), []);
 });
 
 test("stage text colors stay readable on light and dark surfaces", () => {

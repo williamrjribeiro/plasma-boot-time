@@ -41,15 +41,15 @@ Service start times are read once startup has finished and saved for your **last
 
 ### Service start times
 
-A waterfall of the services systemd started during boot, read like the Network tab of a browser's developer tools:
+A waterfall of the whole boot (its stages and the services systemd started), read like the Network tab of a browser's developer tools:
 
-- **One row per service**, slowest first, with its name on the left and how long it took on the right, like the Network tab sorted by its Time column. With **Sort by: Date, in the order they started**, rows follow their start time instead.
-- **Bars share one time axis**, counted from power on like the headline. Bars that overlap on the time axis ran at the same time.
-- **A bar that fades out** was still starting when the chart ends (at the login screen, by default).
-- **Solid bars are on the critical path:** they form the chain that `systemd-analyze critical-chain` reports, and their names are bold. Faded bars ran alongside without delaying it. Bars stay neutral so their fill never looks like a stage color.
-- **Service names and their times are colored by boot stage:** Early boot, System startup or After login screen, using the same stage colors as the stage bar at the top. The legend names the colors, and each row's tooltip and screen reader text name its stage.
-- **With "Until all services finished"**, a vertical line marks when the login screen appeared.
-- **Hover a row** to see the full unit name, its stage, when it started and how long it took.
+- **Boot stages first:** one row per stage that happened, in boot order: Firmware, Bootloader, Kernel, Early boot, System startup and After login screen. Each has a bar in its stage color on the shared timeline. Firmware, Bootloader and Kernel come from systemd's boot timestamps rather than from units, so they never had service rows; they are now listed with their real durations. A stage of 0 ms, such as Early boot in a boot without an initramfs, is left out.
+- **One row per service** follows, slowest first, with its name on the left and how long it took on the right, like the Network tab sorted by its Time column. With **Sort by: Date, in the order they started**, rows follow their start time instead.
+- **Bars share one time axis**, counted from power on like the headline and always spanning the whole boot. Bars that overlap on the time axis ran at the same time. A vertical line marks the login screen when there was one.
+- **A service bar that fades out** was still starting when the chosen service time span ends (at the login screen, by default). Stage rows always cover the whole boot, including After login screen.
+- **Solid service bars are on the critical path:** they form the chain that `systemd-analyze critical-chain` reports, and their names are bold. Faded service bars ran alongside without delaying it. Service bars stay neutral so their fill never looks like a stage color.
+- **Service names and their times are colored by boot stage:** Early boot, System startup or After login screen, using the same stage colors as the stage rows and the stage bar at the top. The legend names the colors, and each service row's tooltip and screen reader text name its stage.
+- **Hover a row** to see the name (the full unit name for services), when it started and how long it took; service rows also name their stage.
 
 Most services are not on the critical path: they started alongside others and finished before they were needed, so they did not change when the login screen appeared. The path is systemd's own dependency ordering (it calls it the critical chain), a good guide to what set the boot time rather than a measure of CPU or disk contention. systemd also reports it only for the main system, after it takes over from the initramfs; services that ran only inside the initramfs (Early boot) therefore have faded bars, even when they slowed the boot down.
 
@@ -58,7 +58,7 @@ Most services are not on the critical path: they started alongside others and fi
 - **Boots in the list:** 1 to 5, default 5. **Clear History** forgets the saved boots and their service timings.
 - **Service start times:** shown in every boot's details; timings are saved for the last five boots.
   - **Sort by:** duration, slowest first (default), or date, in the order they started.
-  - **Time span:** until the login screen (default), or until every service has finished starting.
+  - **Time span:** until the login screen (default), or until every service has finished starting. It limits the service rows only; the boot stage rows and the axis always cover the whole boot.
   - **Hide services shorter than:** 150 ms by default. Services on the critical path are always shown.
 
 ![Widget settings](docs/screenshot-settings.png)
