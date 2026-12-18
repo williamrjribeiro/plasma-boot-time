@@ -65,6 +65,12 @@ ColumnLayout {
     }
   }
 
+  /**
+   * Returns the stage or service row item at `flatIndex` across both repeaters.
+   *
+   * @param {number} flatIndex
+   * @returns {Item|null}
+   */
   function rowItemAt(flatIndex) {
     if (flatIndex < 0) {
       return null;
@@ -76,6 +82,12 @@ ColumnLayout {
     return serviceIndex < serviceRepeater.count ? serviceRepeater.itemAt(serviceIndex) : null;
   }
 
+  /**
+   * Moves roving keyboard focus to `nextIndex` (clamped across stages and services).
+   *
+   * @param {number} nextIndex
+   * @returns {void}
+   */
   function moveFocus(nextIndex) {
     if (chart.totalRowCount <= 0) {
       return;
@@ -114,12 +126,22 @@ ColumnLayout {
   readonly property color focusFillColor: Qt.rgba(Kirigami.Theme.focusColor.r, Kirigami.Theme.focusColor.g,
                                                   Kirigami.Theme.focusColor.b, 0.12)
 
-  // x of a moment on the plot (ms since the kernel started).
+  /**
+   * Projects a kernel-clock timestamp in milliseconds to an X coordinate on the plot.
+   *
+   * @param {number} ms
+   * @returns {number}
+   */
   function xOf(ms) {
     return plotX + plotWidth * BootTime.axisFraction(ms, axis.fromMs, axis.endMs);
   }
 
-  // Text color for a service, from the stage it started in.
+  /**
+   * Returns the stage-colored text color for a service based on its start timestamp.
+   *
+   * @param {number} startMs
+   * @returns {color}
+   */
   function stageTextColor(startMs) {
     return BootTime.stageColor(chart.stageTextColors, BootTime.unitStage(startMs, chart.report))
            || Kirigami.Theme.textColor;

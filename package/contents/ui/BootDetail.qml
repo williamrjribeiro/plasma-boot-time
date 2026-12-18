@@ -46,6 +46,12 @@ ColumnLayout {
   readonly property var chartReport: page.isRunning ? page.liveReport : BootTime.reportFromEntry(page.entry)
   readonly property var chartServices: page.isRunning ? page.liveServices : page.stored
 
+  /**
+   * Scrolls the detail `ScrollView` to `targetY`, clamped within valid bounds.
+   *
+   * @param {number} targetY
+   * @returns {void}
+   */
   function scrollTo(targetY) {
     const flickable = scroller.contentItem as Flickable;
     if (!flickable) {
@@ -55,6 +61,12 @@ ColumnLayout {
     flickable.contentY = Math.max(0, Math.min(targetY, maxY));
   }
 
+  /**
+   * Scrolls the detail `ScrollView` vertically by `delta` pixels.
+   *
+   * @param {number} delta
+   * @returns {void}
+   */
   function scrollBy(delta) {
     const flickable = scroller.contentItem as Flickable;
     if (!flickable) {
@@ -63,7 +75,12 @@ ColumnLayout {
     scrollTo(flickable.contentY + delta);
   }
 
-  // Scrolls the detail view just enough to keep a keyboard-focused row visible.
+  /**
+   * Scrolls the detail `ScrollView` just enough to keep a keyboard-focused row visible.
+   *
+   * @param {Item|null} item
+   * @returns {void}
+   */
   function ensureItemVisible(item) {
     const flickable = scroller.contentItem as Flickable;
     if (!flickable || !item) {

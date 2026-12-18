@@ -6,6 +6,123 @@
 // of previous boots and build the waterfall and Markdown/CSV report.
 // No Qt or Plasma APIs are used here so all logic can be unit-tested with node.
 
+/**
+ * @typedef {"firmware"|"loader"|"kernel"|"initrd"|"system"|"after"} StageKey
+ */
+
+/**
+ * @typedef {{ key: StageKey, ms: number }} Segment
+ */
+
+/**
+ * @typedef {{ key: StageKey, ms: number, slot: number }} VisibleSegment
+ */
+
+/**
+ * @typedef {{ key: StageKey, startMs: number, endMs: number, ms: number, slot: number }} StageRow
+ */
+
+/**
+ * @typedef {{ userspace: number, login: number|null, finish: number|null }} ReportMarks
+ */
+
+/**
+ * @typedef {{
+ *   ok: true,
+ *   finished: boolean,
+ *   bootId: string,
+ *   bootEpoch: number,
+ *   displayManager: string,
+ *   segments: Segment[],
+ *   loginMs: number|null,
+ *   totalMs: number|null,
+ *   marks: ReportMarks
+ * } | {
+ *   ok: false,
+ *   error: string,
+ *   retryable: boolean
+ * }} BootReport
+ */
+
+/**
+ * @typedef {{ id: string, epoch: number, loginMs: number|null, ms: number[] }} HistoryEntry
+ */
+
+/**
+ * @typedef {{ name: string, startMs: number, endMs: number }} ServiceUnit
+ */
+
+/**
+ * @typedef {{
+ *   ok: boolean,
+ *   error: string|null,
+ *   retryable: boolean,
+ *   units: ServiceUnit[],
+ *   chain: string[]
+ * }} ParsedServices
+ */
+
+/**
+ * @typedef {{ units: ServiceUnit[], chain: string[] }} ServiceStoreEntry
+ */
+
+/**
+ * @typedef {Object.<string, ServiceStoreEntry>} ServiceStore
+ */
+
+/**
+ * @typedef {{
+ *   history: HistoryEntry[],
+ *   serviceStore: ServiceStore,
+ *   cachedServices: ServiceStoreEntry|null
+ * }} BootStoreSync
+ */
+
+/**
+ * @typedef {{
+ *   name: string,
+ *   label: string,
+ *   startMs: number,
+ *   endMs: number,
+ *   ms: number,
+ *   critical: boolean,
+ *   clipped: boolean
+ * }} WaterfallRow
+ */
+
+/**
+ * @typedef {{ endMs: number, minMs?: number, sortBy?: number }} WaterfallOptions
+ */
+
+/**
+ * @typedef {{
+ *   hasLogin: boolean,
+ *   unitStages: StageKey[],
+ *   offsetMs: number,
+ *   fromMs: number,
+ *   endMs: number,
+ *   spanMs: number,
+ *   loginMs: number|null,
+ *   showLoginMarker: boolean
+ * }} WaterfallAxis
+ */
+
+/**
+ * @typedef {{ os: string, kernel: string, systemd: string }} ReportInfo
+ */
+
+/**
+ * @typedef {{
+ *   version: string,
+ *   now: number,
+ *   tzOffset?: function(number): number,
+ *   info: ReportInfo,
+ *   report: BootReport|null,
+ *   history: HistoryEntry[],
+ *   services: ParsedServices|null
+ * }} BuildReportInput
+ */
+
 // ---------------------------------------------------------------------------
 // Layer 0: Data & configuration constants (inert facts)
 
@@ -103,40 +220,99 @@ const REPORT_STAGES = {
 // ---------------------------------------------------------------------------
 // Layer 1: General pure utilities & copy-on-write primitives
 
+/**
+ * Checks whether a value is neither `null` nor `undefined`.
+ *
+ * @param {*} value
+ * @returns {boolean}
+ */
 function hasValue(value) {
     return value !== null && value !== undefined;
 }
 
+/**
+ * Checks whether a value is a non-null, non-array plain object.
+ *
+ * @param {*} value
+ * @returns {boolean}
+ */
 function isPlainObject(value) {
     return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
+/**
+ * Converts a value to a positive finite number, or `0` otherwise.
+ *
+ * @param {*} value
+ * @returns {number}
+ */
 function toNumber(value) {
     const n = Number(value);
     return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
+/**
+ * Checks whether a persisted numeric field is a finite non-negative number.
+ *
+ * @param {*} value
+ * @returns {boolean}
+ */
 function isSavedNumber(value) {
     return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
+/**
+ * Converts microseconds to non-negative whole milliseconds.
+ *
+ * @param {number} us
+ * @returns {number}
+ */
 function usToMs(us) {
     return Math.max(0, Math.round(us / 1000));
 }
 
+/**
+ * Clamps a numeric value to the inclusive range `[min, max]`.
+ *
+ * @param {number} value
+ * @param {number} min
+ * @param {number} max
+ * @returns {number}
+ */
 function clamp(value, min, max) {
     return Math.max(min, Math.min(value, max));
 }
 
-// Copy-on-write single-key object update (Qt 6 V4 does not support `{ ...obj }`).
+/**
+ * Copy-on-write single-key object update (Qt 6 V4 does not support `{ ...obj }`).
+ *
+ * @template T
+ * @param {Object.<string, T>} obj
+ * @param {string} key
+ * @param {T} value
+ * @returns {Object.<string, T>}
+ */
 function objectSet(obj, key, value) {
     return Object.assign({}, obj, { [key]: value });
 }
 
+/**
+ * Comparator that sorts boot entries newest first by `epoch`.
+ *
+ * @param {{ epoch?: number }} a
+ * @param {{ epoch?: number }} b
+ * @returns {number}
+ */
 function byNewestFirst(a, b) {
     return (b.epoch || 0) - (a.epoch || 0);
 }
 
+/**
+ * Parses `KEY=VALUE` lines into a string dictionary, ignoring invalid lines.
+ *
+ * @param {string|null|undefined} text
+ * @returns {Object.<string, string>}
+ */
 function parseKeyValues(text) {
     return String(text ?? "").split("\n").reduce((acc, rawLine) => {
         const line = rawLine.trim();
@@ -148,7 +324,15 @@ function parseKeyValues(text) {
     }, {});
 }
 
-// Relative luminance of a Qt color's 0..1 channels; below 0.5 counts as dark.
+/**
+ * Computes relative luminance of a Qt color's `0..1` RGB channels and returns
+ * `true` when below `0.5` (dark surface).
+ *
+ * @param {number} r
+ * @param {number} g
+ * @param {number} b
+ * @returns {boolean}
+ */
 function isDark(r, g, b) {
     return (0.2126 * r + 0.7152 * g + 0.0722 * b) < 0.5;
 }
@@ -156,41 +340,80 @@ function isDark(r, g, b) {
 // ---------------------------------------------------------------------------
 // Layer 2: Stage & segment abstraction barrier
 
+/**
+ * Returns the fixed categorical slot index (`0..5`) for a boot stage key, or `-1`.
+ *
+ * @param {string} key
+ * @returns {number}
+ */
 function stageSlot(key) {
     return STAGES.indexOf(key);
 }
 
-// The color for a stage, looked up by its key in a light or dark palette.
-// Every bar and legend uses this instead of the part's position, so a stage
-// has the same color in the list and in the details, whatever is shown or
-// however the parts are ordered.
+/**
+ * Looks up a stage's color by its key in a light or dark palette so every bar
+ * and legend keeps the same stage color regardless of ordering or visibility.
+ *
+ * @param {string[]|null|undefined} colors
+ * @param {string} key
+ * @returns {string|undefined}
+ */
 function stageColor(colors, key) {
     const slot = stageSlot(key);
     return slot >= 0 && colors ? colors[slot] : undefined;
 }
 
+/**
+ * Returns the duration in milliseconds of the given stage within `segments`, or `0`.
+ *
+ * @param {Segment[]|undefined} [segments=[]]
+ * @param {StageKey} key
+ * @returns {number}
+ */
 function segmentMs(segments = [], key) {
     return segments.find((s) => s.key === key)?.ms || 0;
 }
 
-// Milliseconds from power on to kernel start (firmware + bootloader).
-// Converts between systemd's kernel clock and the power-on clock.
+/**
+ * Milliseconds from power on to kernel start (firmware + bootloader), used to
+ * convert between systemd's kernel clock and the power-on clock.
+ *
+ * @param {Segment[]|undefined} [segments=[]]
+ * @returns {number}
+ */
 function kernelOffsetMs(segments = []) {
     return segmentMs(segments, "firmware") + segmentMs(segments, "loader");
 }
 
+/**
+ * Sums the `ms` field across all segments.
+ *
+ * @param {Array<{ ms: number }>|undefined} [segments=[]]
+ * @returns {number}
+ */
 function sumMs(segments = []) {
     return segments.reduce((total, { ms }) => total + ms, 0);
 }
 
+/**
+ * Filters out zero-duration stages and attaches each stage's fixed color slot.
+ *
+ * @param {Segment[]|undefined} [segments=[]]
+ * @returns {VisibleSegment[]}
+ */
 function visibleSegments(segments = []) {
     return segments
         .filter(({ ms }) => ms > 0)
         .map(({ key, ms }) => ({ key, ms, slot: stageSlot(key) }));
 }
 
-// Same parts, slowest first. Each part keeps its slot, so its color follows
-// the stage, not the position. Ties keep the boot order.
+/**
+ * Returns a copy of `parts` sorted slowest first, keeping boot order on ties.
+ * Each part keeps its `slot` so its color follows the stage.
+ *
+ * @param {VisibleSegment[]} parts
+ * @returns {VisibleSegment[]}
+ */
 function slowestFirst(parts) {
     return [...parts].sort((a, b) => b.ms - a.ms || a.slot - b.slot);
 }
@@ -198,12 +421,13 @@ function slowestFirst(parts) {
 // ---------------------------------------------------------------------------
 // Layer 3: Boot reports & history entries
 
-// Turns the parsed command output into a report:
-//   ok         - false when systemd gave no usable data
-//   finished   - false while systemd is still starting services
-//   segments   - [{ key, ms }] in STAGES order; stages with no data are 0
-//   loginMs    - power-on to login screen, or null without a display manager
-//   totalMs    - power-on to "startup finished", or null while still starting
+/**
+ * Turns parsed `COMMAND` key-value output into a structured boot report or a
+ * classified diagnostic error.
+ *
+ * @param {Object.<string, string>|null|undefined} kv
+ * @returns {BootReport}
+ */
 function computeReport(kv) {
     if (kv?.DiagError) {
         const retryable = kv.DiagError !== "no-systemctl" && kv.DiagError !== "not-systemd";
@@ -250,12 +474,14 @@ function computeReport(kv) {
     };
 }
 
-// Rows for the boot stages shown above the services, in boot order and on
-// the waterfall's clock (milliseconds from the kernel start, so firmware and
-// bootloader are negative). "After login screen" is not a row: the services
-// still starting then show that time by crossing the login marker or starting
-// to its right. Stages that did not happen (0 ms) are left out. Each row:
-// { key, startMs, endMs, ms, slot }.
+/**
+ * Builds waterfall rows for boot stages before the login screen in boot order
+ * on the kernel clock (firmware and bootloader are negative). Stages of 0 ms
+ * and `"after"` are omitted.
+ *
+ * @param {BootReport|null|undefined} report
+ * @returns {StageRow[]}
+ */
 function stageRows(report) {
     if (!report?.ok || !Array.isArray(report.segments)) {
         return [];
@@ -270,12 +496,14 @@ function stageRows(report) {
     }, { at: 0, rows: [] }).rows;
 }
 
-// The boot stage a service belongs to, from the moment it started (on the
-// chart's clock, milliseconds since the kernel started). Units that started
-// before systemd's main system takes over ran in the initramfs (Early boot).
-// Units that started after the login screen are "after"; without a login
-// screen, everything in the main system counts as "system". Two units that
-// start at the same moment always get the same stage.
+/**
+ * Classifies which boot stage a systemd unit started in (`"initrd"`, `"system"`,
+ * or `"after"`), using `startMs` on the kernel clock.
+ *
+ * @param {number} startMs
+ * @param {BootReport|null|undefined} report
+ * @returns {StageKey|null}
+ */
 function unitStage(startMs, report) {
     const marks = report?.marks;
     if (!marks) {
@@ -290,7 +518,12 @@ function unitStage(startMs, report) {
     return "system";
 }
 
-// History entries are small: { id, epoch, loginMs, ms: [6 numbers] }.
+/**
+ * Converts a live boot report into its compact persisted history representation.
+ *
+ * @param {BootReport} report
+ * @returns {HistoryEntry}
+ */
 function historyEntry(report) {
     return {
         id: report.bootId,
@@ -300,11 +533,24 @@ function historyEntry(report) {
     };
 }
 
+/**
+ * Validates that a parsed JSON element has the shape of a `HistoryEntry`.
+ *
+ * @param {*} e
+ * @returns {boolean}
+ */
 function isValidEntry(e) {
     return !!e && typeof e.id === "string" && e.id.length > 0
         && Array.isArray(e.ms) && e.ms.length === STAGES.length;
 }
 
+/**
+ * Parses persisted boot history JSON, dropping malformed entries and returning
+ * `[]` on empty or invalid input.
+ *
+ * @param {string|null|undefined} text
+ * @returns {HistoryEntry[]}
+ */
 function parseHistory(text) {
     if (!text) {
         return [];
@@ -317,14 +563,28 @@ function parseHistory(text) {
     }
 }
 
-// Adds or replaces the entry for this boot, newest first, capped at max.
+/**
+ * Inserts or replaces `entry` in `list`, sorted newest first and capped at `max`.
+ *
+ * @param {HistoryEntry[]} list
+ * @param {HistoryEntry} entry
+ * @param {number} max
+ * @returns {HistoryEntry[]}
+ */
 function mergeHistory(list, entry, max) {
     return [...list.filter(({ id }) => id !== entry.id), entry]
         .sort(byNewestFirst)
         .slice(0, Math.max(1, max));
 }
 
-// Saved history merged with the running boot (if available), newest first.
+/**
+ * Merges saved boot history with the running boot (if valid), newest first.
+ * Uses an ephemeral `"current"` id when `/proc/.../boot_id` was unavailable.
+ *
+ * @param {HistoryEntry[]|undefined} [history=[]]
+ * @param {BootReport|null|undefined} report
+ * @returns {HistoryEntry[]}
+ */
 function bootsWithLive(history = [], report) {
     const list = [...history];
     if (report?.ok) {
@@ -334,49 +594,88 @@ function bootsWithLive(history = [], report) {
     return list.sort(byNewestFirst);
 }
 
-// The boots for the list: the saved history with the running boot merged in
-// (it is saved only once startup finishes), newest first, at most max.
+/**
+ * Returns the boots to display in the list: saved history merged with the
+ * running boot, newest first, capped at `clamp(max, 1, MAX_LIST)`.
+ *
+ * @param {HistoryEntry[]} history
+ * @param {BootReport|null|undefined} report
+ * @param {number|undefined} max
+ * @returns {HistoryEntry[]}
+ */
 function listBoots(history, report, max) {
     return bootsWithLive(history, report).slice(0, clamp(max || MAX_LIST, 1, MAX_LIST));
 }
 
+/**
+ * Expands a compact history entry's 6-element `ms` array into named stage segments.
+ *
+ * @param {HistoryEntry} entry
+ * @returns {Segment[]}
+ */
 function entrySegments(entry) {
     return STAGES.map((key, i) => ({ key, ms: entry.ms[i] || 0 }));
 }
 
-// Stage-bar segments for one boot: the stages up to the login screen. The
-// After login screen time is not a bar segment; the detail waterfall shows
-// the services still running then to the right of the login marker instead.
+/**
+ * Returns stage-bar segments for one boot up to the login screen, zeroing `"after"`.
+ *
+ * @param {HistoryEntry} entry
+ * @returns {Segment[]}
+ */
 function barSegments(entry) {
     return entrySegments(entry).map((s) => (s.key === "after" ? { key: s.key, ms: 0 } : s));
 }
 
-// Displayable bar parts for one boot: visible stages up to the login screen,
-// slowest first, each keeping its stage color slot.
+/**
+ * Returns displayable bar parts for one boot: visible stages up to the login
+ * screen, slowest first, each keeping its stage color slot.
+ *
+ * @param {HistoryEntry|null|undefined} entry
+ * @returns {VisibleSegment[]}
+ */
 function barParts(entry) {
     return entry ? slowestFirst(visibleSegments(barSegments(entry))) : [];
 }
 
-// Longest bar duration across a list of boots (shared scale for older bars).
+/**
+ * Returns the longest stage-bar duration across `entries` (shared scale for older rows).
+ *
+ * @param {HistoryEntry[]|undefined} [entries=[]]
+ * @returns {number}
+ */
 function maxBarMs(entries = []) {
     return entries.reduce((max, entry) => Math.max(max, sumMs(barSegments(entry))), 0);
 }
 
-// Time to the login screen of a history entry, or its whole startup when
-// there was no login screen.
+/**
+ * Returns time to the login screen for a history entry, or total boot time
+ * when there was no login screen.
+ *
+ * @param {HistoryEntry} entry
+ * @returns {number}
+ */
 function entryLoginMs(entry) {
     return entry.loginMs ?? sumMs(entrySegments(entry));
 }
 
-// Power on to startup finished (all six stages) of a history entry.
+/**
+ * Returns total boot duration (power on to startup finished) for a history entry.
+ *
+ * @param {HistoryEntry} entry
+ * @returns {number}
+ */
 function entryTotalMs(entry) {
     return sumMs(entrySegments(entry));
 }
 
-// Rebuilds the report-shaped object the waterfall reads from a saved history
-// entry. Stages are saved rounded to whole milliseconds, so the login and
-// finish marks can differ from the live boot by a millisecond or two. Like
-// the live marks, they count from the moment the kernel started.
+/**
+ * Rebuilds a waterfall-compatible `BootReport` from a persisted history entry.
+ * Marks count from kernel start just like live reports.
+ *
+ * @param {HistoryEntry|null|undefined} entry
+ * @returns {BootReport|null}
+ */
 function reportFromEntry(entry) {
     if (!entry) {
         return null;
@@ -390,6 +689,7 @@ function reportFromEntry(entry) {
         finished: true,
         bootId: entry.id,
         bootEpoch: entry.epoch || 0,
+        displayManager: "",
         segments: segs,
         loginMs: hasLogin ? entry.loginMs : null,
         totalMs: total,
@@ -406,10 +706,24 @@ function reportFromEntry(entry) {
 // ---------------------------------------------------------------------------
 // Layer 4: Service timings, store persistence & waterfall chart calculations
 
+/**
+ * Checks whether a systemd unit type should appear in the service waterfall.
+ *
+ * @param {string} name
+ * @param {boolean} isCritical
+ * @returns {boolean}
+ */
 function isDrawableUnit(name, isCritical) {
     return UNIT_TYPES.test(name) || (isCritical && CRITICAL_ONLY_TYPES.test(name));
 }
 
+/**
+ * Extracts and JSON-parses the `systemd-analyze plot --json=short` array line
+ * along with the trailing `critical-chain` output lines.
+ *
+ * @param {string[]} lines
+ * @returns {{ list: Array<Object>|null, chainLines: string[] }}
+ */
 function parsePlotSection(lines) {
     const index = lines.findIndex((line) => line.trim().startsWith("["));
     if (index < 0) {
@@ -424,6 +738,12 @@ function parsePlotSection(lines) {
     return { list, chainLines: lines.slice(index + 1) };
 }
 
+/**
+ * Converts raw `systemd-analyze plot` JSON records into millisecond `ServiceUnit` items.
+ *
+ * @param {Array<Object>} list
+ * @returns {ServiceUnit[]}
+ */
 function parsePlotUnits(list) {
     return list.reduce((units, u) => {
         if (!u || typeof u.name !== "string") {
@@ -439,6 +759,12 @@ function parsePlotUnits(list) {
     }, []);
 }
 
+/**
+ * Extracts systemd unit names from `systemd-analyze critical-chain` tree lines.
+ *
+ * @param {string[]} lines
+ * @returns {string[]}
+ */
 function parseCriticalChain(lines) {
     return lines.reduce((chain, line) => {
         // Tree lines look like "  └─NetworkManager.service @1.633s +228ms".
@@ -450,7 +776,13 @@ function parseCriticalChain(lines) {
     }, []);
 }
 
-// Returns { ok, error, retryable, units: [{ name, startMs, endMs }], chain: [unit names] }.
+/**
+ * Parses combined `SERVICES_COMMAND` output into unit timings and critical-chain
+ * unit names, or returns a classified diagnostic error.
+ *
+ * @param {string|null|undefined} text
+ * @returns {ParsedServices}
+ */
 function parseServices(text) {
     const raw = String(text ?? "");
     const lines = raw.split("\n");
@@ -470,13 +802,23 @@ function parseServices(text) {
     };
 }
 
+/**
+ * Returns a shallow copy of a service unit record.
+ *
+ * @param {ServiceUnit} unit
+ * @returns {ServiceUnit}
+ */
 function copyUnit({ name, startMs, endMs }) {
     return { name, startMs, endMs };
 }
 
-// The part of parsed services the waterfall can ever draw: services, mounts,
-// swaps, sockets and automounts that took 1 ms or more, plus devices on the
-// critical chain. Returns { units: [{ name, startMs, endMs }], chain } or null.
+/**
+ * Filters parsed services down to the minimal subset the waterfall can draw
+ * (drawable units >= 1 ms plus critical-chain devices) for compact storage.
+ *
+ * @param {ParsedServices|null|undefined} parsed
+ * @returns {ServiceStoreEntry|null}
+ */
 function compactServices(parsed) {
     if (!parsed?.ok) {
         return null;
@@ -488,14 +830,24 @@ function compactServices(parsed) {
     return { units, chain: [...parsed.chain] };
 }
 
+/**
+ * Validates that a persisted service unit object has valid name and timings.
+ *
+ * @param {*} u
+ * @returns {boolean}
+ */
 function isValidSavedUnit(u) {
     return !!u && typeof u.name === "string" && u.name.length > 0
         && isSavedNumber(u.startMs) && isSavedNumber(u.endMs) && u.endMs >= u.startMs;
 }
 
-// One stored boot: { units: [{ name, startMs, endMs }], chain: [names] }.
-// Broken units and chain names are dropped; an entry with no usable unit or
-// the wrong shape is rejected as a whole.
+/**
+ * Sanitizes one stored boot's service entry, dropping broken units/chain items
+ * and rejecting entries with no usable units.
+ *
+ * @param {*} entry
+ * @returns {ServiceStoreEntry|null}
+ */
 function cleanServiceEntry(entry) {
     if (!isPlainObject(entry) || !Array.isArray(entry.units)) {
         return null;
@@ -510,8 +862,12 @@ function cleanServiceEntry(entry) {
     return { units, chain };
 }
 
-// Saved service timings are one JSON object keyed by boot ID. Returns {} for
-// empty, missing or broken data.
+/**
+ * Parses persisted service timings JSON keyed by boot ID, returning `{}` on error.
+ *
+ * @param {string|null|undefined} text
+ * @returns {ServiceStore}
+ */
 function parseServiceStore(text) {
     if (!text) {
         return {};
@@ -537,12 +893,24 @@ function parseServiceStore(text) {
     }, {});
 }
 
+/**
+ * Clamps the maximum number of boots kept in the service store to `[1, MAX_SERVICES_BOOTS]`.
+ *
+ * @param {number|undefined} max
+ * @returns {number}
+ */
 function serviceLimit(max) {
     return clamp(max || MAX_SERVICES_BOOTS, 1, MAX_SERVICES_BOOTS);
 }
 
-// Keeps the timings of the newest boots in list (newest first), up to the
-// limit, and drops boots that are no longer in that list.
+/**
+ * Keeps only service timings for the newest boots in `list` (up to `max`).
+ *
+ * @param {ServiceStore|null|undefined} store
+ * @param {HistoryEntry[]} list
+ * @param {number|undefined} [max]
+ * @returns {ServiceStore}
+ */
 function pruneServiceStore(store, list, max) {
     if (!isPlainObject(store) || !Array.isArray(list)) {
         return {};
@@ -560,9 +928,17 @@ function pruneServiceStore(store, list, max) {
     }, {});
 }
 
-// Saves parsed timings for bootId and drops every boot outside the newest
-// limit entries of list (newest first). Unusable timings leave the store as it
-// was, apart from that pruning.
+/**
+ * Saves compacted timings for `bootId` into `store` (copy-on-write) and prunes
+ * boots outside the newest `max` entries of `list`.
+ *
+ * @param {ServiceStore|null|undefined} store
+ * @param {HistoryEntry[]} list
+ * @param {string} bootId
+ * @param {ParsedServices|null|undefined} parsed
+ * @param {number|undefined} [max]
+ * @returns {ServiceStore}
+ */
 function mergeServiceStore(store, list, bootId, parsed, max) {
     const current = isPlainObject(store) ? store : {};
     const compact = compactServices(parsed);
@@ -572,9 +948,16 @@ function mergeServiceStore(store, list, bootId, parsed, max) {
     return pruneServiceStore(objectSet(current, bootId, compact), list, max);
 }
 
-// Pure persistence rule when a finished boot report arrives: merges the boot
-// into history, prunes saved service timings to the newest five boots, and
-// returns any already-saved timings for this boot (e.g. after a shell restart).
+/**
+ * Pure persistence rule when a finished boot report arrives: merges the boot
+ * into history, prunes saved service timings to the newest five boots, and
+ * returns any already-saved timings for this boot (e.g. after a shell restart).
+ *
+ * @param {HistoryEntry[]} history
+ * @param {ServiceStore} serviceStore
+ * @param {BootReport|null|undefined} report
+ * @returns {BootStoreSync}
+ */
 function syncBootStores(history, serviceStore, report) {
     const currentHistory = Array.isArray(history) ? history : [];
     const currentServices = isPlainObject(serviceStore) ? serviceStore : {};
@@ -590,7 +973,15 @@ function syncBootStores(history, serviceStore, report) {
     };
 }
 
-// Pure persistence rule when the running boot's service timings finish loading.
+/**
+ * Pure persistence rule when the running boot's service timings finish loading.
+ *
+ * @param {HistoryEntry[]} history
+ * @param {ServiceStore} serviceStore
+ * @param {BootReport|null|undefined} report
+ * @param {ParsedServices|null|undefined} parsed
+ * @returns {ServiceStore}
+ */
 function recordBootServices(history, serviceStore, report, parsed) {
     const currentServices = isPlainObject(serviceStore) ? serviceStore : {};
     if (!report?.ok || !report.finished || !report.bootId || !parsed?.ok) {
@@ -600,29 +991,49 @@ function recordBootServices(history, serviceStore, report, parsed) {
     return mergeServiceStore(currentServices, mergedHistory, report.bootId, parsed, MAX_SERVICES_BOOTS);
 }
 
-// "systemd-fsck@dev-disk-by\x2duuid-CDAD.service" -> "systemd-fsck@dev-disk-by-uuid-CDAD"
+/**
+ * Formats a systemd unit name for display by stripping `.service` and decoding
+ * `\xHH` escapes (e.g. `"systemd-fsck@dev-disk-by\\x2duuid-CDAD.service"`).
+ *
+ * @param {string} name
+ * @returns {string}
+ */
 function unitLabel(name) {
     return String(name).replace(/\.service$/, "").replace(/\\x([0-9a-fA-F]{2})/g, (_, hex) =>
         String.fromCharCode(parseInt(hex, 16))
     );
 }
 
+/**
+ * Comparator sorting waterfall rows by start time ascending, then duration descending.
+ *
+ * @param {WaterfallRow} a
+ * @param {WaterfallRow} b
+ * @returns {number}
+ */
 function byStartTime(a, b) {
     return a.startMs - b.startMs || b.ms - a.ms;
 }
 
+/**
+ * Comparator sorting waterfall rows by duration descending, then start time ascending.
+ *
+ * @param {WaterfallRow} a
+ * @param {WaterfallRow} b
+ * @returns {number}
+ */
 function byDurationDesc(a, b) {
     return b.ms - a.ms || a.startMs - b.startMs;
 }
 
-// Rows for the waterfall chart, one per unit, slowest first (like the
-// Network tab of browser developer tools sorted by its Time column), or in
-// the order they started.
-//   opts.endMs  - right edge of the chart: the login screen or startup finished
-//   opts.minMs  - hide units shorter than this, unless they are on the critical chain
-//   opts.sortBy - 0 (default, slowest first) or SORT_DATE
-// Returns [{ name, label, startMs, endMs, ms, critical, clipped }], where
-// clipped means the unit was still starting at the right edge of the chart.
+/**
+ * Builds waterfall chart rows from parsed or saved service timings, sorted
+ * slowest first by default or by start time when `sortBy === SORT_DATE`.
+ *
+ * @param {ParsedServices|ServiceStoreEntry} parsed
+ * @param {WaterfallOptions} [opts={}]
+ * @returns {WaterfallRow[]}
+ */
 function buildWaterfall(parsed, { endMs, minMs = 0, sortBy } = {}) {
     const critical = new Set(parsed.chain);
     const rows = parsed.units.reduce((acc, u) => {
@@ -647,8 +1058,16 @@ function buildWaterfall(parsed, { endMs, minMs = 0, sortBy } = {}) {
     return rows.sort(sortBy === SORT_DATE ? byStartTime : byDurationDesc);
 }
 
-// Round tick marks for a time axis from fromMs to toMs drawn widthPx wide,
-// at least minGapPx apart. Returns the tick times in ms.
+/**
+ * Computes round tick positions (in ms) along `[fromMs, toMs]` drawn `widthPx`
+ * wide with at least `minGapPx` between consecutive ticks.
+ *
+ * @param {number} fromMs
+ * @param {number} toMs
+ * @param {number} widthPx
+ * @param {number} minGapPx
+ * @returns {number[]}
+ */
 function axisTicks(fromMs, toMs, widthPx, minGapPx) {
     const span = toMs - fromMs;
     if (!(span > 0) || !(widthPx > 0)) {
@@ -663,8 +1082,15 @@ function axisTicks(fromMs, toMs, widthPx, minGapPx) {
     return ticks;
 }
 
-// Domain bounds for the waterfall time axis (all values in ms on the kernel
-// clock, plus offsetMs to shift to power-on time).
+/**
+ * Computes domain bounds for the waterfall time axis (in ms on the kernel clock,
+ * plus `offsetMs` to shift timestamps to power-on time).
+ *
+ * @param {BootReport|null|undefined} report
+ * @param {StageRow[]|null|undefined} stages
+ * @param {Array<{ startMs: number }>|null|undefined} rows
+ * @returns {WaterfallAxis}
+ */
 function waterfallAxis(report, stages, rows) {
     const hasLogin = hasValue(report?.marks?.login);
     const endMs = report?.marks?.finish || report?.marks?.login || 0;
@@ -689,7 +1115,14 @@ function waterfallAxis(report, stages, rows) {
     };
 }
 
-// Clamped 0..1 position of a timestamp along [fromMs, endMs].
+/**
+ * Projects a timestamp into a clamped `0..1` fraction along `[fromMs, endMs]`.
+ *
+ * @param {number} ms
+ * @param {number} fromMs
+ * @param {number} endMs
+ * @returns {number}
+ */
 function axisFraction(ms, fromMs, endMs) {
     const span = Math.max(1, endMs - fromMs);
     return (clamp(ms, fromMs, endMs) - fromMs) / span;
@@ -702,14 +1135,25 @@ function axisFraction(ms, fromMs, endMs) {
 // a spreadsheet, a bug report or an AI assistant. The report is always in
 // English with a fixed structure, so tools can read it.
 
-// The KEY=VALUE lines printed by INFO_COMMAND (before the service timings).
+/**
+ * Extracts `ReportOs`, `ReportKernel`, and `ReportSystemd` fields printed by `INFO_COMMAND`.
+ *
+ * @param {string|null|undefined} text
+ * @returns {ReportInfo}
+ */
 function parseReportInfo(text) {
     const kv = parseKeyValues(String(text ?? "").split(/\n\[/)[0]);
     return { os: kv.ReportOs || "", kernel: kv.ReportKernel || "", systemd: kv.ReportSystemd || "" };
 }
 
-// "2026-12-17T20:04:12-03:00" for a Unix time in seconds and a UTC offset
-// in minutes (east positive, as Qt and ISO 8601 count it).
+/**
+ * Formats a Unix timestamp in seconds and an east-positive UTC offset in
+ * minutes as an ISO 8601 string (e.g. `"2026-12-17T20:04:12-03:00"`).
+ *
+ * @param {number} epochSec
+ * @param {number} offsetMin
+ * @returns {string}
+ */
 function isoTime(epochSec, offsetMin) {
     if (!(epochSec > 0)) {
         return "";
@@ -723,23 +1167,46 @@ function isoTime(epochSec, offsetMin) {
         + `${sign}${two(Math.floor(abs / 60))}:${two(abs % 60)}`;
 }
 
-// journalctl wants boot IDs without dashes, as "journalctl --list-boots" prints them.
+/**
+ * Formats a boot UUID without dashes to match `journalctl --list-boots`.
+ *
+ * @param {string|null|undefined} id
+ * @returns {string}
+ */
 function journalBootId(id) {
     return String(id ?? "").replace(/-/g, "");
 }
 
-// One CSV field (RFC 4180): quoted only when it holds a comma, quote or line break.
+/**
+ * Encodes one RFC 4180 CSV field, quoting only when needed.
+ *
+ * @param {*} value
+ * @returns {string}
+ */
 function csvField(value) {
     const s = hasValue(value) ? String(value) : "";
     return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, "\"\"")}"` : s;
 }
 
+/**
+ * Formats an array of values as a single comma-separated RFC 4180 CSV row.
+ *
+ * @param {Array<*>} fields
+ * @returns {string}
+ */
 function csvRow(fields) {
     return fields.map(csvField).join(",");
 }
 
-// Wraps prose at 80 columns (tables and code blocks are left as they are).
-// The first line starts with firstPrefix, the others with restPrefix.
+/**
+ * Wraps prose at 80 columns, starting line 1 with `firstPrefix` and wrapped
+ * continuation lines with `restPrefix`.
+ *
+ * @param {string} text
+ * @param {string} firstPrefix
+ * @param {string} restPrefix
+ * @returns {string}
+ */
 function wrapText(text, firstPrefix, restPrefix) {
     const state = String(text).split(/\s+/).reduce((acc, word) => {
         if (!acc.empty && acc.line.length + 1 + word.length > 80) {
@@ -751,11 +1218,23 @@ function wrapText(text, firstPrefix, restPrefix) {
     return [...state.lines, state.line].join("\n");
 }
 
+/**
+ * Formats a wrapped Markdown bullet item (`"- "` / `"  "`).
+ *
+ * @param {string} text
+ * @returns {string}
+ */
 function bullet(text) {
     return wrapText(text, "- ", "  ");
 }
 
-// A Markdown table with padded columns, so it also reads well as plain text.
+/**
+ * Formats a padded Markdown table so columns also align as plain text.
+ *
+ * @param {string[]} header
+ * @param {Array<Array<*>>} rows
+ * @returns {string}
+ */
 function markdownTable(header, rows) {
     const cell = (v) => String(v).replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ");
     const all = [header, ...rows].map((r) => r.map(cell));
@@ -767,10 +1246,23 @@ function markdownTable(header, rows) {
     return [line(all[0]), rule, ...all.slice(1).map(line)].join("\n");
 }
 
+/**
+ * Formats a millisecond duration or `"Not available"` when missing.
+ *
+ * @param {number|null|undefined} v
+ * @returns {string}
+ */
 function formatMsOrMissing(v) {
     return hasValue(v) ? `${v} ms` : "Not available";
 }
 
+/**
+ * Generates the six stage CSV rows for one boot entry.
+ *
+ * @param {HistoryEntry} boot
+ * @param {string} bootTime
+ * @returns {string[]}
+ */
 function bootStageCsvRows(boot, bootTime) {
     const id = journalBootId(boot.id);
     return STAGES.reduce((acc, stage, i) => {
@@ -780,6 +1272,15 @@ function bootStageCsvRows(boot, bootTime) {
     }, { start: 0, rows: [] }).rows;
 }
 
+/**
+ * Generates unit CSV rows for the latest boot on the power-on clock.
+ *
+ * @param {string} bootId
+ * @param {string} bootTime
+ * @param {BootReport} report
+ * @param {ParsedServices} services
+ * @returns {string[]}
+ */
 function bootUnitCsvRows(bootId, bootTime, report, services) {
     const id = journalBootId(bootId);
     const offset = kernelOffsetMs(report.segments);
@@ -789,6 +1290,15 @@ function bootUnitCsvRows(bootId, bootTime, report, services) {
     );
 }
 
+/**
+ * Builds all CSV lines (header, stage rows per boot, and unit rows for the latest boot).
+ *
+ * @param {HistoryEntry[]} boots
+ * @param {BootReport|null|undefined} report
+ * @param {ParsedServices|null} services
+ * @param {function(number): string} formatTime
+ * @returns {{ lines: string[], unitCount: number }}
+ */
 function buildReportCsv(boots, report, services, formatTime) {
     const header = ["boot_id", "boot_time", "kind", "name", "start_ms", "duration_ms", "critical"].join(",");
     return boots.reduce((acc, boot) => {
@@ -803,6 +1313,13 @@ function buildReportCsv(boots, report, services, formatTime) {
     }, { lines: [header], unitCount: 0 });
 }
 
+/**
+ * Formats the Markdown `## System` section lines.
+ *
+ * @param {BuildReportInput} input
+ * @param {function(number): string} formatTime
+ * @returns {string[]}
+ */
 function formatSystemSection({ version, now, info }, formatTime) {
     return [
         "## System", "",
@@ -817,6 +1334,13 @@ function formatSystemSection({ version, now, info }, formatTime) {
     ];
 }
 
+/**
+ * Formats the Markdown `## Latest boot` section lines.
+ *
+ * @param {BootReport|null|undefined} report
+ * @param {function(number): string} formatTime
+ * @returns {string[]}
+ */
 function formatLatestBootSection(report, formatTime) {
     if (!report?.ok) {
         return ["## Latest boot", "", "Not available: systemd reported no boot timestamps.", ""];
@@ -833,6 +1357,13 @@ function formatLatestBootSection(report, formatTime) {
     ];
 }
 
+/**
+ * Formats the Markdown `## Critical chain` section lines.
+ *
+ * @param {ParsedServices|null} services
+ * @param {boolean} hasLogin
+ * @returns {string[]}
+ */
 function formatCriticalChainSection(services, hasLogin) {
     if (!services || services.chain.length === 0) {
         return [
@@ -850,6 +1381,13 @@ function formatCriticalChainSection(services, hasLogin) {
     ];
 }
 
+/**
+ * Formats the Markdown `## Notes` section lines.
+ *
+ * @param {ParsedServices|null} services
+ * @param {number} unitCount
+ * @returns {string[]}
+ */
 function formatNotesSection(services, unitCount) {
     return [
         "## Notes", "",
@@ -865,14 +1403,12 @@ function formatNotesSection(services, unitCount) {
     ];
 }
 
-// Builds the report. input:
-//   version   - widget version
-//   now       - export time, Unix seconds
-//   tzOffset  - function (epochSec) -> local UTC offset in minutes
-//   info      - parseReportInfo() result
-//   report    - computeReport() result for the running boot
-//   history   - saved boots (parseHistory), any order
-//   services  - parseServices() result for the running boot, or null
+/**
+ * Builds the complete Markdown + CSV boot report document.
+ *
+ * @param {BuildReportInput} input
+ * @returns {string}
+ */
 function buildReport(input) {
     const { report, history, tzOffset = () => 0 } = input;
     const formatTime = (epoch) => isoTime(epoch, tzOffset(epoch));

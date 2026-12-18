@@ -70,6 +70,12 @@ PlasmoidItem {
                    "After login screen")
     })
 
+    /**
+     * Formats a Unix timestamp in seconds using the active Qt locale's short date-time format.
+     *
+     * @param {number} epoch
+     * @returns {string}
+     */
     function formatBootDate(epoch) {
       if (!epoch) {
         return "";
@@ -77,18 +83,34 @@ PlasmoidItem {
       return Qt.formatDateTime(new Date(epoch * 1000), Qt.locale().dateTimeFormat(Locale.ShortFormat));
     }
 
-    // Screen readers get every stage as text, since the bars are only shapes.
+    /**
+     * Builds a screen-reader summary listing every stage name and duration.
+     *
+     * @param {Array<{ key: string, ms: number }>} parts
+     * @returns {string}
+     */
     function accessibleSummary(parts) {
       return parts.map(p => i18nc("@info:tooltip stage name and duration", "%1: %2",
                                   stageNames[p.key], seconds(p.ms))).join(", ");
     }
 
+    /**
+     * Formats a duration in milliseconds as localized seconds with one decimal place.
+     *
+     * @param {number} ms
+     * @returns {string}
+     */
     function seconds(ms) {
       return i18nc("@label duration in seconds, short unit", "%1 s",
                    Number(ms / 1000).toLocaleString(Qt.locale(), "f", 1));
     }
 
-    // Short durations, e.g. "229 ms" or "1.5 s".
+    /**
+     * Formats a short duration as milliseconds below 1 s or seconds at/above 1 s.
+     *
+     * @param {number} ms
+     * @returns {string}
+     */
     function duration(ms) {
       if (ms < 1000) {
         return i18nc("@label duration in milliseconds, short unit", "%1 ms",
@@ -97,6 +119,12 @@ PlasmoidItem {
       return seconds(ms);
     }
 
+    /**
+     * Returns localized troubleshooting guidance for a boot-timestamp diagnostic code.
+     *
+     * @param {string} code
+     * @returns {string}
+     */
     function bootErrorExplanation(code) {
       if (code === "no-systemctl") {
         return i18n("systemctl was not found. Install systemd (for example: sudo pacman -S systemd) and restart your system.");
@@ -110,6 +138,12 @@ PlasmoidItem {
       return i18n("systemd did not report any boot timestamps. Check “systemctl status” in a terminal if this persists.");
     }
 
+    /**
+     * Returns localized troubleshooting guidance for a service-timing diagnostic code.
+     *
+     * @param {string} code
+     * @returns {string}
+     */
     function servicesErrorExplanation(code) {
       if (code === "no-systemd-analyze") {
         return i18n("systemd-analyze was not found. Install systemd (for example: sudo pacman -S systemd) or your distribution’s systemd-analyze package.");
@@ -127,7 +161,13 @@ PlasmoidItem {
     }
   }
 
-  // Thin persistence actions: write configuration only when serialized data changed.
+  /**
+   * Persists boot history to widget configuration only when its serialized JSON changed.
+   *
+   * @param {Array<Object>} next
+   * @param {Array<Object>} current
+   * @returns {void}
+   */
   function persistHistory(next, current) {
     const text = JSON.stringify(next);
     if (text !== JSON.stringify(current)) {
@@ -135,6 +175,13 @@ PlasmoidItem {
     }
   }
 
+  /**
+   * Persists saved service timings to widget configuration only when serialized JSON changed.
+   *
+   * @param {Object.<string, Object>} next
+   * @param {Object.<string, Object>} current
+   * @returns {void}
+   */
   function persistServiceStore(next, current) {
     const text = JSON.stringify(next);
     if (text !== JSON.stringify(current)) {
@@ -142,10 +189,20 @@ PlasmoidItem {
     }
   }
 
+  /**
+   * Executes the read-only systemd boot timestamp command.
+   *
+   * @returns {void}
+   */
   function refresh() {
     executable.connectSource(BootTime.COMMAND);
   }
 
+  /**
+   * Resets boot-read error/retry state and immediately queries systemd again.
+   *
+   * @returns {void}
+   */
   function retryBoot() {
     retryTimer.stop();
     retries = 0;
@@ -154,12 +211,22 @@ PlasmoidItem {
     refresh();
   }
 
-  // Called when the current boot's detail page opens.
+  /**
+   * Marks service timings as requested (when the current boot's detail page opens)
+   * and fetches them if startup has finished.
+   *
+   * @returns {void}
+   */
   function requestServices() {
     servicesRequested = true;
     refreshServices();
   }
 
+  /**
+   * Resets service-timing error/retry state and immediately queries `systemd-analyze`.
+   *
+   * @returns {void}
+   */
   function retryServices() {
     servicesRetryTimer.stop();
     servicesRetries = 0;
@@ -170,6 +237,11 @@ PlasmoidItem {
     refreshServices();
   }
 
+  /**
+   * Retries boot timestamps and, when applicable, unloaded service timings.
+   *
+   * @returns {void}
+   */
   function refreshAll() {
     retryBoot();
     if (report && report.finished && !services) {
@@ -177,6 +249,11 @@ PlasmoidItem {
     }
   }
 
+  /**
+   * Launches `SERVICES_COMMAND` when requested, startup finished, and not already loaded/loading.
+   *
+   * @returns {void}
+   */
   function refreshServices() {
     if (servicesRequested && report?.finished && !services && !servicesLoading) {
       servicesLoading = true;
@@ -184,6 +261,14 @@ PlasmoidItem {
     }
   }
 
+  /**
+   * Processes stdout and exit status from `SERVICES_COMMAND`, scheduling retries
+   * only for transient failures and persisting valid timings.
+   *
+   * @param {number} exitCode
+   * @param {string} stdout
+   * @returns {void}
+   */
   function handleServicesOutput(exitCode, stdout) {
     const next = BootTime.parseServices(stdout);
     servicesFailed = exitCode !== 0 || !next.ok;
@@ -202,8 +287,12 @@ PlasmoidItem {
     persistServiceStore(BootTime.recordBootServices(savedHistory, currentServices, report, next), currentServices);
   }
 
-  // Builds the boot report (Markdown with the data as CSV) and puts it on the
-  // clipboard. Reads fresh unit timings, so it works with the waterfall off.
+  /**
+   * Starts reading fresh system metadata and unit timings to build and copy the
+   * Markdown/CSV boot report to the clipboard.
+   *
+   * @returns {void}
+   */
   function copyReport() {
     if (!report || exporting) {
       return;
@@ -212,6 +301,15 @@ PlasmoidItem {
     executable.connectSource(BootTime.EXPORT_COMMAND);
   }
 
+  /**
+   * Builds the Markdown/CSV report from `EXPORT_COMMAND` output, writes it to
+   * the clipboard, and sends a desktop notification.
+   *
+   * @param {string} stdout
+   * @param {Object|null} currentReport
+   * @param {Array<Object>} currentHistory
+   * @returns {void}
+   */
   function handleExportOutput(stdout, currentReport, currentHistory) {
     exporting = false;
     const markdown = BootTime.buildReport({
@@ -227,6 +325,14 @@ PlasmoidItem {
     copiedNotification.sendEvent();
   }
 
+  /**
+   * Processes stdout and exit status from `COMMAND`, retrying transient failures
+   * or unfinished boots and synchronizing persisted history and service stores.
+   *
+   * @param {number} exitCode
+   * @param {string} stdout
+   * @returns {void}
+   */
   function handleOutput(exitCode, stdout) {
     const next = BootTime.computeReport(BootTime.parseKeyValues(stdout));
     failed = exitCode !== 0 || !next.ok;

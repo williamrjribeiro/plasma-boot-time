@@ -45,6 +45,12 @@ ColumnLayout {
   property int lastOpened: -1
   property int lastOpenFocusReason: Qt.TabFocusReason
 
+  /**
+   * Returns the list delegate item at `index` (`0` for the latest boot, `1+` for older boots).
+   *
+   * @param {number} index
+   * @returns {Item|null}
+   */
   function rowItemAt(index) {
     if (index === 0) {
       return list.latest ? latestDelegate : null;
@@ -55,6 +61,13 @@ ColumnLayout {
     return null;
   }
 
+  /**
+   * Focuses the boot row at `index` (clamped to valid rows) with the given Qt focus reason.
+   *
+   * @param {number} index
+   * @param {number} [reason=Qt.TabFocusReason]
+   * @returns {void}
+   */
   function focusRow(index, reason = Qt.TabFocusReason) {
     if (list.rowCount <= 0) {
       return;
@@ -63,18 +76,39 @@ ColumnLayout {
     target?.forceActiveFocus(reason);
   }
 
+  /**
+   * Focuses the last opened boot row, or the newest boot if none was opened yet.
+   *
+   * @param {number} [reason=Qt.TabFocusReason]
+   * @returns {void}
+   */
   function focusCurrent(reason = Qt.TabFocusReason) {
     focusRow(lastOpened >= 0 ? lastOpened : 0, reason);
   }
 
+  /**
+   * Remembers the opened boot index and emits `opened` to push its detail page.
+   *
+   * @param {number} index
+   * @param {string} bootId
+   * @param {number} [focusReason=Qt.OtherFocusReason]
+   * @returns {void}
+   */
   function open(index, bootId, focusReason = Qt.OtherFocusReason) {
     lastOpened = index;
     lastOpenFocusReason = focusReason;
     opened(bootId, focusReason);
   }
 
-  // Standard Qt/KDE list navigation: Up/Down/Home/End move between boots,
-  // Return/Enter/Space and trailing arrow open the focused boot.
+  /**
+   * Handles Qt/KDE list navigation keys (`Up`, `Down`, `Home`, `End`, `Return`,
+   * `Enter`, and the forward arrow key) on a boot row.
+   *
+   * @param {number} rowIndex
+   * @param {string} bootId
+   * @param {KeyEvent} event
+   * @returns {void}
+   */
   function handleRowKey(rowIndex, bootId, event) {
     const forwardKey = list.LayoutMirroring.enabled ? Qt.Key_Left : Qt.Key_Right;
     if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === forwardKey) {
