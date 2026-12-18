@@ -12,8 +12,7 @@
 // One shell command, read-only, no root needed. Prints KEY=VALUE lines.
 // Monotonic timestamps are in microseconds. Firmware and loader values count
 // backwards from the moment the kernel started (systemd's convention).
-// Top-level exports use `var` for `.pragma library` compatibility across Qt 6.x.
-var COMMAND =
+const COMMAND =
     "if ! command -v systemctl >/dev/null 2>&1; then printf 'DiagError=no-systemctl\\n'; exit 0; fi;"
     + " if [ ! -d /run/systemd/system ]; then printf 'DiagError=not-systemd\\n'; exit 0; fi;"
     + " systemctl show -p FirmwareTimestampMonotonic -p LoaderTimestampMonotonic"
@@ -28,7 +27,7 @@ var COMMAND =
 // kernel started). "systemd-analyze critical-chain" names the units that,
 // one after another, held up the login screen (or the default target when
 // there is no display manager). Both are read-only and need no root.
-var SERVICES_COMMAND =
+const SERVICES_COMMAND =
     "if ! command -v systemd-analyze >/dev/null 2>&1; then printf 'DiagError=no-systemd-analyze\\n'; exit 0; fi;"
     + " out=$(systemd-analyze plot --json=short --no-legend 2>&1); rc=$?;"
     + " if [ \"$rc\" -ne 0 ]; then case \"$out\" in"
@@ -42,47 +41,47 @@ var SERVICES_COMMAND =
 
 // System details for the report, then the service timings. Read-only, no root.
 // Prints ReportOs=, ReportKernel= and ReportSystemd= lines first.
-var INFO_COMMAND =
+const INFO_COMMAND =
     "printf 'ReportOs=%s\\n' \"$(sed -n 's/^PRETTY_NAME=//p' /etc/os-release 2>/dev/null | tr -d '\\\"')\";"
     + " printf 'ReportKernel=%s\\n' \"$(uname -r)\";"
     + " printf 'ReportSystemd=%s\\n' \"$(systemctl --version | sed -n '1s/^systemd //p')\"";
-var EXPORT_COMMAND = INFO_COMMAND + "; echo; " + SERVICES_COMMAND;
+const EXPORT_COMMAND = `${INFO_COMMAND}; echo; ${SERVICES_COMMAND}`;
 
 // Stage order is fixed: it is the order of the bar segments and of the
 // categorical color slots, so a stage always keeps its color.
-var STAGES = ["firmware", "loader", "kernel", "initrd", "system", "after"];
+const STAGES = ["firmware", "loader", "kernel", "initrd", "system", "after"];
 
 // Boots kept in the stored history; the settings choose how many are shown.
-var MAX_HISTORY = 30;
+const MAX_HISTORY = 30;
 // Boots shown in the list. The list is always newest first.
-var MAX_LIST = 5;
+const MAX_LIST = 5;
 // Service timings are kept for the newest boots, so every boot the list can
 // open has its waterfall. The list shows five at most; keeping five here means
 // the saved details do not depend on the "Boots in the list" setting.
-var MAX_SERVICES_BOOTS = 5;
+const MAX_SERVICES_BOOTS = 5;
 // The "Sort services by" setting: 0 sorts by duration (slowest first),
 // SORT_DATE by the order the services started.
-var SORT_DATE = 1;
+const SORT_DATE = 1;
 
 // Categorical slots 1-6, validated for colorblind separation and contrast
 // (light on #ffffff, dark on the Sweet/Dr460nized surface #181b28).
-var PALETTE_LIGHT = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"];
-var PALETTE_DARK = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23"];
+const PALETTE_LIGHT = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"];
+const PALETTE_DARK = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23"];
 // The same six hues, darkened for text on a light surface (at least 5:1
 // contrast on #ffffff). The dark palette above already reads well on the dark
 // surface, so it is used for both bars and text there.
-var TEXT_PALETTE_LIGHT = ["#1d6eca", "#be470a", "#007b63", "#916400", "#d21c66", "#008015"];
+const TEXT_PALETTE_LIGHT = ["#1d6eca", "#be470a", "#007b63", "#916400", "#d21c66", "#008015"];
 
 // Unit types that do work worth showing. Devices are shown only when they are
 // on the critical chain (then their block is the wait for the disk). Targets,
 // slices and scopes only mark states and are never drawn.
-var UNIT_TYPES = /\.(service|mount|swap|socket|automount)$/;
-var CRITICAL_ONLY_TYPES = /\.device$/;
+const UNIT_TYPES = /\.(service|mount|swap|socket|automount)$/;
+const CRITICAL_ONLY_TYPES = /\.device$/;
 
 // Bump REPORT_FORMAT whenever a section, column or meaning changes.
-var REPORT_FORMAT = "boot-time-report/1";
+const REPORT_FORMAT = "boot-time-report/1";
 
-var REPORT_COLUMNS = [
+const REPORT_COLUMNS = [
     ["`boot_id`", "Boot ID, as `journalctl --list-boots` prints it; `journalctl -b <boot_id>` shows that boot's log"],
     ["`boot_time`", "When the kernel started, ISO 8601 with the UTC offset"],
     ["`kind`", "`stage` for a boot stage, `unit` for a systemd unit"],
@@ -92,7 +91,7 @@ var REPORT_COLUMNS = [
     ["`critical`", "Units only: `true` when the unit is on the critical chain, otherwise `false`"]
 ];
 
-var REPORT_STAGES = {
+const REPORT_STAGES = {
     firmware: "UEFI or BIOS starts the hardware",
     loader: "The bootloader (GRUB or systemd-boot) loads the kernel",
     kernel: "The Linux kernel starts the hardware drivers",
@@ -114,11 +113,11 @@ function isPlainObject(value) {
 
 function toNumber(value) {
     const n = Number(value);
-    return isFinite(n) && n > 0 ? n : 0;
+    return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
 function isSavedNumber(value) {
-    return typeof value === "number" && isFinite(value) && value >= 0;
+    return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
 function usToMs(us) {
@@ -129,18 +128,9 @@ function clamp(value, min, max) {
     return Math.max(min, Math.min(value, max));
 }
 
-// Copy-on-write single-key object update.
+// Copy-on-write single-key object update (Qt 6 V4 does not support `{ ...obj }`).
 function objectSet(obj, key, value) {
-    const copy = Object.assign({}, obj);
-    copy[key] = value;
-    return copy;
-}
-
-function toLookupSet(names) {
-    return (names || []).reduce((set, name) => {
-        set[name] = true;
-        return set;
-    }, {});
+    return Object.assign({}, obj, { [key]: value });
 }
 
 function byNewestFirst(a, b) {
@@ -148,7 +138,7 @@ function byNewestFirst(a, b) {
 }
 
 function parseKeyValues(text) {
-    return String(text || "").split("\n").reduce((acc, rawLine) => {
+    return String(text ?? "").split("\n").reduce((acc, rawLine) => {
         const line = rawLine.trim();
         const eq = line.indexOf("=");
         if (eq > 0) {
@@ -179,31 +169,30 @@ function stageColor(colors, key) {
     return slot >= 0 && colors ? colors[slot] : undefined;
 }
 
-function segmentMs(segments, key) {
-    const found = (segments || []).find((s) => s.key === key);
-    return found ? (found.ms || 0) : 0;
+function segmentMs(segments = [], key) {
+    return segments.find((s) => s.key === key)?.ms || 0;
 }
 
 // Milliseconds from power on to kernel start (firmware + bootloader).
 // Converts between systemd's kernel clock and the power-on clock.
-function kernelOffsetMs(segments) {
+function kernelOffsetMs(segments = []) {
     return segmentMs(segments, "firmware") + segmentMs(segments, "loader");
 }
 
-function sumMs(segments) {
-    return (segments || []).reduce((total, segment) => total + segment.ms, 0);
+function sumMs(segments = []) {
+    return segments.reduce((total, { ms }) => total + ms, 0);
 }
 
-function visibleSegments(segments) {
-    return (segments || [])
-        .filter((s) => s.ms > 0)
-        .map((s) => ({ key: s.key, ms: s.ms, slot: stageSlot(s.key) }));
+function visibleSegments(segments = []) {
+    return segments
+        .filter(({ ms }) => ms > 0)
+        .map(({ key, ms }) => ({ key, ms, slot: stageSlot(key) }));
 }
 
 // Same parts, slowest first. Each part keeps its slot, so its color follows
 // the stage, not the position. Ties keep the boot order.
 function slowestFirst(parts) {
-    return parts.slice().sort((a, b) => b.ms - a.ms || a.slot - b.slot);
+    return [...parts].sort((a, b) => b.ms - a.ms || a.slot - b.slot);
 }
 
 // ---------------------------------------------------------------------------
@@ -216,11 +205,11 @@ function slowestFirst(parts) {
 //   loginMs    - power-on to login screen, or null without a display manager
 //   totalMs    - power-on to "startup finished", or null while still starting
 function computeReport(kv) {
-    if (kv && kv.DiagError) {
+    if (kv?.DiagError) {
         const retryable = kv.DiagError !== "no-systemctl" && kv.DiagError !== "not-systemd";
-        return { ok: false, error: kv.DiagError, retryable: retryable };
+        return { ok: false, error: kv.DiagError, retryable };
     }
-    const userspace = toNumber(kv.UserspaceTimestampMonotonic);
+    const userspace = toNumber(kv?.UserspaceTimestampMonotonic);
     if (!userspace) {
         return { ok: false, error: "no-data", retryable: true };
     }
@@ -240,7 +229,7 @@ function computeReport(kv) {
         after: hasDm && finishTs > dmTs ? finishTs - dmTs : 0
     };
     const beforeKernel = stageUs.firmware + stageUs.loader;
-    const segments = STAGES.map((key) => ({ key: key, ms: usToMs(stageUs[key]) }));
+    const segments = STAGES.map((key) => ({ key, ms: usToMs(stageUs[key]) }));
 
     return {
         ok: true,
@@ -248,7 +237,7 @@ function computeReport(kv) {
         bootId: kv.BootId || "",
         bootEpoch: toNumber(kv.BootEpoch),
         displayManager: hasDm ? String(kv.DMId || "").replace(/\.service$/, "") : "",
-        segments: segments,
+        segments,
         loginMs: hasDm ? usToMs(beforeKernel + dmTs) : null,
         totalMs: finishTs > 0 ? usToMs(beforeKernel + finishTs) : null,
         // Stage boundaries counted from the moment the kernel started, in ms.
@@ -268,16 +257,16 @@ function computeReport(kv) {
 // to its right. Stages that did not happen (0 ms) are left out. Each row:
 // { key, startMs, endMs, ms, slot }.
 function stageRows(report) {
-    if (!report || !report.ok || !Array.isArray(report.segments)) {
+    if (!report?.ok || !Array.isArray(report.segments)) {
         return [];
     }
     const offset = kernelOffsetMs(report.segments);
     return STAGES.reduce((acc, key, slot) => {
         const ms = segmentMs(report.segments, key);
         const rows = ms > 0 && key !== "after"
-            ? acc.rows.concat([{ key: key, startMs: acc.at - offset, endMs: acc.at + ms - offset, ms: ms, slot: slot }])
+            ? [...acc.rows, { key, startMs: acc.at - offset, endMs: acc.at + ms - offset, ms, slot }]
             : acc.rows;
-        return { at: acc.at + ms, rows: rows };
+        return { at: acc.at + ms, rows };
     }, { at: 0, rows: [] }).rows;
 }
 
@@ -288,7 +277,7 @@ function stageRows(report) {
 // screen, everything in the main system counts as "system". Two units that
 // start at the same moment always get the same stage.
 function unitStage(startMs, report) {
-    const marks = report && report.marks;
+    const marks = report?.marks;
     if (!marks) {
         return null;
     }
@@ -307,7 +296,7 @@ function historyEntry(report) {
         id: report.bootId,
         epoch: report.bootEpoch,
         loginMs: report.loginMs,
-        ms: report.segments.map((s) => s.ms)
+        ms: report.segments.map(({ ms }) => ms)
     };
 }
 
@@ -330,17 +319,15 @@ function parseHistory(text) {
 
 // Adds or replaces the entry for this boot, newest first, capped at max.
 function mergeHistory(list, entry, max) {
-    return list
-        .filter((item) => item.id !== entry.id)
-        .concat([entry])
+    return [...list.filter(({ id }) => id !== entry.id), entry]
         .sort(byNewestFirst)
         .slice(0, Math.max(1, max));
 }
 
 // Saved history merged with the running boot (if available), newest first.
-function bootsWithLive(history, report) {
-    const list = (history || []).slice();
-    if (report && report.ok) {
+function bootsWithLive(history = [], report) {
+    const list = [...history];
+    if (report?.ok) {
         const entry = report.bootId ? historyEntry(report) : objectSet(historyEntry(report), "id", "current");
         return mergeHistory(list, entry, list.length + 1);
     }
@@ -354,7 +341,7 @@ function listBoots(history, report, max) {
 }
 
 function entrySegments(entry) {
-    return STAGES.map((key, i) => ({ key: key, ms: entry.ms[i] || 0 }));
+    return STAGES.map((key, i) => ({ key, ms: entry.ms[i] || 0 }));
 }
 
 // Stage-bar segments for one boot: the stages up to the login screen. The
@@ -371,14 +358,14 @@ function barParts(entry) {
 }
 
 // Longest bar duration across a list of boots (shared scale for older bars).
-function maxBarMs(entries) {
-    return (entries || []).reduce((max, entry) => Math.max(max, sumMs(barSegments(entry))), 0);
+function maxBarMs(entries = []) {
+    return entries.reduce((max, entry) => Math.max(max, sumMs(barSegments(entry))), 0);
 }
 
 // Time to the login screen of a history entry, or its whole startup when
 // there was no login screen.
 function entryLoginMs(entry) {
-    return hasValue(entry.loginMs) ? entry.loginMs : sumMs(entrySegments(entry));
+    return entry.loginMs ?? sumMs(entrySegments(entry));
 }
 
 // Power on to startup finished (all six stages) of a history entry.
@@ -424,7 +411,7 @@ function isDrawableUnit(name, isCritical) {
 }
 
 function parsePlotSection(lines) {
-    const index = lines.findIndex((line) => line.trim().charAt(0) === "[");
+    const index = lines.findIndex((line) => line.trim().startsWith("["));
     if (index < 0) {
         return { list: null, chainLines: [] };
     }
@@ -434,7 +421,7 @@ function parsePlotSection(lines) {
     } catch (e) {
         list = null;
     }
-    return { list: list, chainLines: lines.slice(index + 1) };
+    return { list, chainLines: lines.slice(index + 1) };
 }
 
 function parsePlotUnits(list) {
@@ -465,14 +452,14 @@ function parseCriticalChain(lines) {
 
 // Returns { ok, error, retryable, units: [{ name, startMs, endMs }], chain: [unit names] }.
 function parseServices(text) {
-    const raw = String(text || "");
+    const raw = String(text ?? "");
     const lines = raw.split("\n");
     const section = parsePlotSection(lines);
     if (!Array.isArray(section.list)) {
         const kv = parseKeyValues(raw);
         const error = kv.DiagError || (/not yet finished/i.test(raw) ? "boot-not-finished" : "no-data");
         const retryable = error !== "no-systemd-analyze" && error !== "old-systemd";
-        return { ok: false, error: error, retryable: retryable, units: [], chain: [] };
+        return { ok: false, error, retryable, units: [], chain: [] };
     }
     return {
         ok: true,
@@ -483,22 +470,22 @@ function parseServices(text) {
     };
 }
 
-function copyUnit(u) {
-    return { name: u.name, startMs: u.startMs, endMs: u.endMs };
+function copyUnit({ name, startMs, endMs }) {
+    return { name, startMs, endMs };
 }
 
 // The part of parsed services the waterfall can ever draw: services, mounts,
 // swaps, sockets and automounts that took 1 ms or more, plus devices on the
 // critical chain. Returns { units: [{ name, startMs, endMs }], chain } or null.
 function compactServices(parsed) {
-    if (!parsed || !parsed.ok) {
+    if (!parsed?.ok) {
         return null;
     }
-    const critical = toLookupSet(parsed.chain);
+    const critical = new Set(parsed.chain);
     const units = parsed.units
-        .filter((u) => isDrawableUnit(u.name, critical[u.name] === true) && u.endMs - u.startMs >= 1)
+        .filter((u) => isDrawableUnit(u.name, critical.has(u.name)) && u.endMs - u.startMs >= 1)
         .map(copyUnit);
-    return { units: units, chain: parsed.chain.slice() };
+    return { units, chain: [...parsed.chain] };
 }
 
 function isValidSavedUnit(u) {
@@ -520,7 +507,7 @@ function cleanServiceEntry(entry) {
     const chain = Array.isArray(entry.chain)
         ? entry.chain.filter((name) => typeof name === "string" && name.length > 0)
         : [];
-    return { units: units, chain: chain };
+    return { units, chain };
 }
 
 // Saved service timings are one JSON object keyed by boot ID. Returns {} for
@@ -538,11 +525,11 @@ function parseServiceStore(text) {
     if (!isPlainObject(raw)) {
         return {};
     }
-    return Object.keys(raw).reduce((out, id) => {
+    return Object.entries(raw).reduce((out, [id, value]) => {
         if (!id) {
             return out;
         }
-        const entry = cleanServiceEntry(raw[id]);
+        const entry = cleanServiceEntry(value);
         if (entry) {
             out[id] = entry;
         }
@@ -561,7 +548,7 @@ function pruneServiceStore(store, list, max) {
         return {};
     }
     return list.slice(0, serviceLimit(max)).reduce((out, item) => {
-        const id = item && item.id;
+        const id = item?.id;
         if (!id || out[id] !== undefined || !Object.prototype.hasOwnProperty.call(store, id)) {
             return out;
         }
@@ -591,7 +578,7 @@ function mergeServiceStore(store, list, bootId, parsed, max) {
 function syncBootStores(history, serviceStore, report) {
     const currentHistory = Array.isArray(history) ? history : [];
     const currentServices = isPlainObject(serviceStore) ? serviceStore : {};
-    if (!report || !report.ok || !report.finished || !report.bootId) {
+    if (!report?.ok || !report.finished || !report.bootId) {
         return { history: currentHistory, serviceStore: currentServices, cachedServices: null };
     }
     const nextHistory = mergeHistory(currentHistory, historyEntry(report), MAX_HISTORY);
@@ -606,7 +593,7 @@ function syncBootStores(history, serviceStore, report) {
 // Pure persistence rule when the running boot's service timings finish loading.
 function recordBootServices(history, serviceStore, report, parsed) {
     const currentServices = isPlainObject(serviceStore) ? serviceStore : {};
-    if (!report || !report.ok || !report.finished || !report.bootId || !parsed || !parsed.ok) {
+    if (!report?.ok || !report.finished || !report.bootId || !parsed?.ok) {
         return currentServices;
     }
     const mergedHistory = mergeHistory(Array.isArray(history) ? history : [], historyEntry(report), MAX_HISTORY);
@@ -636,12 +623,10 @@ function byDurationDesc(a, b) {
 //   opts.sortBy - 0 (default, slowest first) or SORT_DATE
 // Returns [{ name, label, startMs, endMs, ms, critical, clipped }], where
 // clipped means the unit was still starting at the right edge of the chart.
-function buildWaterfall(parsed, opts) {
-    const endMs = opts.endMs;
-    const minMs = opts.minMs || 0;
-    const critical = toLookupSet(parsed.chain);
+function buildWaterfall(parsed, { endMs, minMs = 0, sortBy } = {}) {
+    const critical = new Set(parsed.chain);
     const rows = parsed.units.reduce((acc, u) => {
-        const isCritical = critical[u.name] === true;
+        const isCritical = critical.has(u.name);
         const ms = u.endMs - u.startMs;
         // Zero-length chain links (sockets, for example) only add empty rows.
         if (!isDrawableUnit(u.name, isCritical) || u.startMs >= endMs || ms < 1 || (!isCritical && ms < minMs)) {
@@ -659,7 +644,7 @@ function buildWaterfall(parsed, opts) {
         });
         return acc;
     }, []);
-    return rows.sort(opts.sortBy === SORT_DATE ? byStartTime : byDurationDesc);
+    return rows.sort(sortBy === SORT_DATE ? byStartTime : byDurationDesc);
 }
 
 // Round tick marks for a time axis from fromMs to toMs drawn widthPx wide,
@@ -670,7 +655,7 @@ function axisTicks(fromMs, toMs, widthPx, minGapPx) {
         return [];
     }
     const steps = [100, 200, 500, 1000, 2000, 5000, 10000, 20000, 30000, 60000];
-    const step = steps.find((s) => s * widthPx / span >= minGapPx) || steps[steps.length - 1];
+    const step = steps.find((s) => s * widthPx / span >= minGapPx) ?? steps[steps.length - 1];
     const ticks = [];
     for (let t = Math.ceil(fromMs / step) * step; t <= toMs; t += step) {
         ticks.push(t);
@@ -681,25 +666,25 @@ function axisTicks(fromMs, toMs, widthPx, minGapPx) {
 // Domain bounds for the waterfall time axis (all values in ms on the kernel
 // clock, plus offsetMs to shift to power-on time).
 function waterfallAxis(report, stages, rows) {
-    const hasLogin = !!(report && report.marks && hasValue(report.marks.login));
-    const endMs = report && report.marks ? (report.marks.finish || report.marks.login || 0) : 0;
-    const offsetMs = report && Array.isArray(report.segments) ? kernelOffsetMs(report.segments) : 0;
+    const hasLogin = hasValue(report?.marks?.login);
+    const endMs = report?.marks?.finish || report?.marks?.login || 0;
+    const offsetMs = Array.isArray(report?.segments) ? kernelOffsetMs(report.segments) : 0;
     let fromMs = 0;
     if (Array.isArray(stages) && stages.length > 0) {
         fromMs = stages[0].startMs;
     } else if (Array.isArray(rows) && rows.length > 0) {
-        const earliest = rows.reduce((min, r) => Math.min(min, r.startMs), Infinity);
+        const earliest = rows.reduce((min, { startMs }) => Math.min(min, startMs), Infinity);
         fromMs = Math.floor(earliest / 100) * 100;
     }
     const loginMs = hasLogin ? report.marks.login : null;
     return {
-        hasLogin: hasLogin,
+        hasLogin,
         unitStages: hasLogin ? ["initrd", "system", "after"] : ["initrd", "system"],
-        offsetMs: offsetMs,
-        fromMs: fromMs,
-        endMs: endMs,
+        offsetMs,
+        fromMs,
+        endMs,
         spanMs: Math.max(1, endMs - fromMs),
-        loginMs: loginMs,
+        loginMs,
         showLoginMarker: hasLogin && loginMs > fromMs && loginMs <= endMs + 1
     };
 }
@@ -719,7 +704,7 @@ function axisFraction(ms, fromMs, endMs) {
 
 // The KEY=VALUE lines printed by INFO_COMMAND (before the service timings).
 function parseReportInfo(text) {
-    const kv = parseKeyValues(String(text || "").split(/\n\[/)[0]);
+    const kv = parseKeyValues(String(text ?? "").split(/\n\[/)[0]);
     return { os: kv.ReportOs || "", kernel: kv.ReportKernel || "", systemd: kv.ReportSystemd || "" };
 }
 
@@ -730,22 +715,23 @@ function isoTime(epochSec, offsetMin) {
         return "";
     }
     const d = new Date((epochSec + offsetMin * 60) * 1000);
-    const two = (n) => (n < 10 ? "0" : "") + n;
+    const two = (n) => String(n).padStart(2, "0");
     const abs = Math.abs(offsetMin);
-    return d.getUTCFullYear() + "-" + two(d.getUTCMonth() + 1) + "-" + two(d.getUTCDate())
-        + "T" + two(d.getUTCHours()) + ":" + two(d.getUTCMinutes()) + ":" + two(d.getUTCSeconds())
-        + (offsetMin < 0 ? "-" : "+") + two(Math.floor(abs / 60)) + ":" + two(abs % 60);
+    const sign = offsetMin < 0 ? "-" : "+";
+    return `${d.getUTCFullYear()}-${two(d.getUTCMonth() + 1)}-${two(d.getUTCDate())}`
+        + `T${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())}`
+        + `${sign}${two(Math.floor(abs / 60))}:${two(abs % 60)}`;
 }
 
 // journalctl wants boot IDs without dashes, as "journalctl --list-boots" prints them.
 function journalBootId(id) {
-    return String(id || "").replace(/-/g, "");
+    return String(id ?? "").replace(/-/g, "");
 }
 
 // One CSV field (RFC 4180): quoted only when it holds a comma, quote or line break.
 function csvField(value) {
     const s = hasValue(value) ? String(value) : "";
-    return /[",\r\n]/.test(s) ? "\"" + s.replace(/"/g, "\"\"") + "\"" : s;
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, "\"\"")}"` : s;
 }
 
 function csvRow(fields) {
@@ -760,9 +746,9 @@ function wrapText(text, firstPrefix, restPrefix) {
             acc.lines.push(acc.line);
             return { lines: acc.lines, line: restPrefix + word, empty: false };
         }
-        return { lines: acc.lines, line: acc.line + (acc.empty ? "" : " ") + word, empty: false };
+        return { lines: acc.lines, line: `${acc.line}${acc.empty ? "" : " "}${word}`, empty: false };
     }, { lines: [], line: firstPrefix, empty: true });
-    return state.lines.concat([state.line]).join("\n");
+    return [...state.lines, state.line].join("\n");
 }
 
 function bullet(text) {
@@ -772,17 +758,17 @@ function bullet(text) {
 // A Markdown table with padded columns, so it also reads well as plain text.
 function markdownTable(header, rows) {
     const cell = (v) => String(v).replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ");
-    const all = [header].concat(rows).map((r) => r.map(cell));
+    const all = [header, ...rows].map((r) => r.map(cell));
     const widths = header.map((_, c) =>
         Math.max(3, all.reduce((max, r) => Math.max(max, r[c].length), 0))
     );
-    const line = (r) => "| " + r.map((v, c) => v + " ".repeat(widths[c] - v.length)).join(" | ") + " |";
-    const rule = "| " + widths.map((w) => "-".repeat(w)).join(" | ") + " |";
-    return [line(all[0]), rule].concat(all.slice(1).map(line)).join("\n");
+    const line = (r) => `| ${r.map((v, c) => v.padEnd(widths[c])).join(" | ")} |`;
+    const rule = `| ${widths.map((w) => "-".repeat(w)).join(" | ")} |`;
+    return [line(all[0]), rule, ...all.slice(1).map(line)].join("\n");
 }
 
 function formatMsOrMissing(v) {
-    return hasValue(v) ? v + " ms" : "Not available";
+    return hasValue(v) ? `${v} ms` : "Not available";
 }
 
 function bootStageCsvRows(boot, bootTime) {
@@ -811,36 +797,36 @@ function buildReportCsv(boots, report, services, formatTime) {
         const includeUnits = !!(services && report && boot.id === report.bootId);
         const unitLines = includeUnits ? bootUnitCsvRows(boot.id, bootTime, report, services) : [];
         return {
-            lines: acc.lines.concat(stageLines, unitLines),
+            lines: [...acc.lines, ...stageLines, ...unitLines],
             unitCount: includeUnits ? unitLines.length : acc.unitCount
         };
     }, { lines: [header], unitCount: 0 });
 }
 
-function formatSystemSection(input, formatTime) {
+function formatSystemSection({ version, now, info }, formatTime) {
     return [
         "## System", "",
         markdownTable(["Field", "Value"], [
-            ["Report format", "`" + REPORT_FORMAT + "`"],
-            ["Widget version", input.version || "Not available"],
-            ["Exported at", formatTime(input.now)],
-            ["Operating system", input.info.os || "Not available"],
-            ["Kernel", input.info.kernel || "Not available"],
-            ["systemd", input.info.systemd || "Not available"]
+            ["Report format", `\`${REPORT_FORMAT}\``],
+            ["Widget version", version || "Not available"],
+            ["Exported at", formatTime(now)],
+            ["Operating system", info.os || "Not available"],
+            ["Kernel", info.kernel || "Not available"],
+            ["systemd", info.systemd || "Not available"]
         ]), ""
     ];
 }
 
 function formatLatestBootSection(report, formatTime) {
-    if (!report || !report.ok) {
+    if (!report?.ok) {
         return ["## Latest boot", "", "Not available: systemd reported no boot timestamps.", ""];
     }
     return [
         "## Latest boot", "",
         markdownTable(["Field", "Value"], [
-            ["Boot ID", "`" + journalBootId(report.bootId) + "`"],
+            ["Boot ID", `\`${journalBootId(report.bootId)}\``],
             ["Kernel started at", formatTime(report.bootEpoch) || "Not available"],
-            ["Login screen", report.displayManager ? "`" + report.displayManager + ".service`" : "None"],
+            ["Login screen", report.displayManager ? `\`${report.displayManager}.service\`` : "None"],
             ["Power on to login screen", formatMsOrMissing(report.loginMs)],
             ["Power on to startup finished", report.finished ? formatMsOrMissing(report.totalMs) : "Still starting"]
         ]), ""
@@ -854,15 +840,14 @@ function formatCriticalChainSection(services, hasLogin) {
             wrapText("Not available: systemd-analyze reports it only after startup finished.", "", ""), ""
         ];
     }
+    const target = hasLogin ? "the login screen" : "the end of startup";
     return [
         "## Critical chain", "",
-        wrapText("From `systemd-analyze critical-chain`, latest boot. Each unit waited for the one"
-                 + " after it, from " + (hasLogin ? "the login screen" : "the end of startup")
-                 + " back to the earliest.", "", ""), ""
-    ].concat(
-        services.chain.map((name, i) => (i + 1) + ". `" + name + "`"),
-        [""]
-    );
+        wrapText(`From \`systemd-analyze critical-chain\`, latest boot. Each unit waited for the one`
+                 + ` after it, from ${target} back to the earliest.`, "", ""), "",
+        ...services.chain.map((name, i) => `${i + 1}. \`${name}\``),
+        ""
+    ];
 }
 
 function formatNotesSection(services, unitCount) {
@@ -872,7 +857,7 @@ function formatNotesSection(services, unitCount) {
                + " then its units by start time."),
         bullet("A stage of 0 ms did not happen or was not recorded, for example a boot without an initramfs."),
         services
-            ? bullet("Unit rows exist only for the latest boot (" + unitCount + " rows): services, mounts,"
+            ? bullet(`Unit rows exist only for the latest boot (${unitCount} rows): services, mounts,`
                      + " swaps, sockets and automounts that took 1 ms or more, and devices on the critical chain.")
             : bullet("No unit rows: systemd-analyze reports unit timings only after startup finished."),
         bullet("Older boots come from the widget's own history, so boots where the widget did not run are missing."),
@@ -889,28 +874,26 @@ function formatNotesSection(services, unitCount) {
 //   history   - saved boots (parseHistory), any order
 //   services  - parseServices() result for the running boot, or null
 function buildReport(input) {
-    const report = input.report;
-    const tz = input.tzOffset || (() => 0);
-    const formatTime = (epoch) => isoTime(epoch, tz(epoch));
-    const boots = bootsWithLive(input.history, report);
-    const services = input.services && input.services.ok ? input.services : null;
-    const hasLogin = !!(report && hasValue(report.loginMs));
+    const { report, history, tzOffset = () => 0 } = input;
+    const formatTime = (epoch) => isoTime(epoch, tzOffset(epoch));
+    const boots = bootsWithLive(history, report);
+    const services = input.services?.ok ? input.services : null;
+    const hasLogin = hasValue(report?.loginMs);
     const csv = buildReportCsv(boots, report, services, formatTime);
-    const stageRowsTable = STAGES.map((k) => ["`" + k + "`", REPORT_STAGES[k]]);
+    const stageRowsTable = STAGES.map((k) => [`\`${k}\``, REPORT_STAGES[k]]);
 
     return [
         "# Boot Time report", "",
         wrapText("Boot timings recorded by the Boot Time widget for KDE Plasma."
-                 + " All times are whole milliseconds.", "", ""), ""
-    ].concat(
-        formatSystemSection(input, formatTime),
-        formatLatestBootSection(report, formatTime),
-        formatCriticalChainSection(services, hasLogin),
-        ["## Columns", "", markdownTable(["Column", "Meaning"], REPORT_COLUMNS), ""],
-        ["## Stages", "", markdownTable(["Key", "Stage"], stageRowsTable), ""],
-        formatNotesSection(services, csv.unitCount),
-        ["## Data", "", "```csv"],
-        csv.lines,
-        ["```", ""]
-    ).join("\n");
+                 + " All times are whole milliseconds.", "", ""), "",
+        ...formatSystemSection(input, formatTime),
+        ...formatLatestBootSection(report, formatTime),
+        ...formatCriticalChainSection(services, hasLogin),
+        "## Columns", "", markdownTable(["Column", "Meaning"], REPORT_COLUMNS), "",
+        "## Stages", "", markdownTable(["Key", "Stage"], stageRowsTable), "",
+        ...formatNotesSection(services, csv.unitCount),
+        "## Data", "", "```csv",
+        ...csv.lines,
+        "```", ""
+    ].join("\n");
 }

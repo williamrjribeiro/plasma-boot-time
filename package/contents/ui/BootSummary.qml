@@ -26,7 +26,7 @@ ColumnLayout {
   // The bar stops at the login screen; the note below still reports when
   // every service finished starting.
   readonly property var parts: BootTime.barParts(entry)
-  readonly property bool hasLogin: !!entry && entry.loginMs !== null && entry.loginMs !== undefined
+  readonly property bool hasLogin: entry?.loginMs !== null && entry?.loginMs !== undefined
   readonly property bool finished: !live || live.finished
 
   spacing: Kirigami.Units.largeSpacing

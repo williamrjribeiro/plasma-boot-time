@@ -46,7 +46,7 @@ ColumnLayout {
   // One row per boot stage before the login screen, in boot order, above the
   // service rows. After login screen is shown by the service bars instead.
   readonly property var stages: report ? BootTime.stageRows(report) : []
-  readonly property real axisEndMs: report && report.marks ? (report.marks.finish || report.marks.login || 0) : 0
+  readonly property real axisEndMs: report?.marks?.finish || report?.marks?.login || 0
   readonly property var rows: services && axisEndMs > 0
     ? BootTime.buildWaterfall(services, { endMs: axisEndMs, minMs: chart.minMs, sortBy: chart.sortBy })
     : []
@@ -134,7 +134,7 @@ ColumnLayout {
   TextMetrics {
     id: timeMetrics
     font: Kirigami.Theme.smallFont
-    text: chart.format ? chart.format.duration(888) : "888 ms"
+    text: chart.format?.duration(888) ?? "888 ms"
   }
 
   Kirigami.Heading {
@@ -576,7 +576,7 @@ ColumnLayout {
   PlasmaComponents.Label {
     Layout.fillWidth: true
     visible: chart.loaded && chart.rows.length === 0
-    text: chart.format && chart.minMs > 0 && chart.services && chart.services.units && chart.services.units.length > 0
+    text: chart.format && chart.minMs > 0 && (chart.services?.units?.length ?? 0) > 0
       ? i18n("All services finished in under %1. Lower the threshold in widget settings to show them.",
              chart.format.duration(chart.minMs))
       : i18n("No service timings were recorded for this boot.")

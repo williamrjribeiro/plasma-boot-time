@@ -178,7 +178,7 @@ PlasmoidItem {
   }
 
   function refreshServices() {
-    if (servicesRequested && report && report.finished && !services && !servicesLoading) {
+    if (servicesRequested && report?.finished && !services && !servicesLoading) {
       servicesLoading = true;
       executable.connectSource(BootTime.SERVICES_COMMAND);
     }

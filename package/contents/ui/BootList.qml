@@ -55,25 +55,22 @@ ColumnLayout {
     return null;
   }
 
-  function focusRow(index, reason) {
+  function focusRow(index, reason = Qt.TabFocusReason) {
     if (list.rowCount <= 0) {
       return;
     }
     const target = rowItemAt(Math.max(0, Math.min(index, list.rowCount - 1)));
-    if (target) {
-      target.forceActiveFocus(reason !== undefined ? reason : Qt.TabFocusReason);
-    }
+    target?.forceActiveFocus(reason);
   }
 
-  function focusCurrent(reason) {
+  function focusCurrent(reason = Qt.TabFocusReason) {
     focusRow(lastOpened >= 0 ? lastOpened : 0, reason);
   }
 
-  function open(index, bootId, focusReason) {
-    const reason = focusReason !== undefined ? focusReason : Qt.OtherFocusReason;
+  function open(index, bootId, focusReason = Qt.OtherFocusReason) {
     lastOpened = index;
-    lastOpenFocusReason = reason;
-    opened(bootId, reason);
+    lastOpenFocusReason = focusReason;
+    opened(bootId, focusReason);
   }
 
   // Standard Qt/KDE list navigation: Up/Down/Home/End move between boots,

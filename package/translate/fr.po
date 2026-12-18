@@ -5,7 +5,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Boot Time 0.9.6\n"
+"Project-Id-Version: Boot Time 0.9.7\n"
 "Report-Msgid-Bugs-To: https://github.com/williamrjribeiro/plasma-boot-time/issues\n"
 "POT-Creation-Date: 2026-12-18 20:02+0000\n"
 "PO-Revision-Date: 2026-12-17 14:00+0000\n"

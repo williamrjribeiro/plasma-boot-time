@@ -37,10 +37,10 @@ ColumnLayout {
   signal servicesRequested()
   signal servicesRetryRequested()
 
-  readonly property var entry: page.boots.find(e => e.id === page.bootId) || null
-  readonly property bool isRunning: !!entry && !!page.liveReport && entry.id === page.liveReport.bootId
+  readonly property var entry: page.boots.find(e => e.id === page.bootId) ?? null
+  readonly property bool isRunning: !!entry && entry.id === page.liveReport?.bootId
   // Saved timings for an earlier boot, or null when none were recorded.
-  readonly property var stored: page.savedServices[page.bootId] || null
+  readonly property var stored: page.savedServices[page.bootId] ?? null
   // The waterfall reads a report-shaped object and parsed services, whether
   // they are the live ones or rebuilt from the saved boot.
   readonly property var chartReport: page.isRunning ? page.liveReport : BootTime.reportFromEntry(page.entry)
