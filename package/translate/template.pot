@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Boot Time 0.4.0\n"
 "Report-Msgid-Bugs-To: https://github.com/williamrjribeiro/plasma-boot-time/issues\n"
-"POT-Creation-Date: 2026-12-18 09:59+0000\n"
+"POT-Creation-Date: 2026-12-18 10:52+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -16,11 +16,111 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
 #: contents/config/config.qml
 msgctxt "@title"
 msgid "General"
+msgstr ""
+
+#: contents/ui/BootDetail.qml
+msgctxt "@action:button"
+msgid "Back"
+msgstr ""
+
+#: contents/ui/BootDetail.qml contents/ui/BootList.qml
+msgctxt "@title"
+msgid "Current boot"
+msgstr ""
+
+#: contents/ui/BootDetail.qml
+msgctxt "@title"
+msgid "Previous boot"
+msgstr ""
+
+#: contents/ui/BootDetail.qml
+msgid "Service start times are only available for the current boot: systemd forgets them when the computer restarts."
+msgstr ""
+
+#: contents/ui/BootList.qml contents/ui/main.qml
+msgid "Boot times are not available"
+msgstr ""
+
+#: contents/ui/BootList.qml contents/ui/main.qml
+msgid "Reading boot times…"
+msgstr ""
+
+#: contents/ui/BootList.qml
+msgid "systemd did not report any boot timestamps."
+msgstr ""
+
+#: contents/ui/BootList.qml
+msgctxt "@info accessible"
+msgid "Current boot, %1"
+msgstr ""
+
+#: contents/ui/BootList.qml
+msgctxt "@info accessible"
+msgid "Latest boot, %1"
+msgstr ""
+
+#: contents/ui/BootList.qml
+msgctxt "@info accessible"
+msgid "Opens the details of this boot"
+msgstr ""
+
+#: contents/ui/BootList.qml
+msgctxt "@title"
+msgid "Latest boot"
+msgstr ""
+
+#: contents/ui/BootList.qml
+msgctxt "@title"
+msgid "Previous boots"
+msgstr ""
+
+#: contents/ui/BootList.qml
+msgctxt "@info accessible: boot date, time to login screen, stages"
+msgid "%1, %2 to the login screen. %3"
+msgstr ""
+
+#: contents/ui/BootSummary.qml
+msgid "from power on to the login screen"
+msgstr ""
+
+#: contents/ui/BootSummary.qml
+msgid "from power on until startup finished"
+msgstr ""
+
+#: contents/ui/BootSummary.qml
+msgctxt "@label stage name and its duration, e.g. Kernel 0.9 s"
+msgid "%1 %2"
+msgstr ""
+
+#: contents/ui/BootSummary.qml
+msgid "Some services are still starting…"
+msgstr ""
+
+#: contents/ui/BootSummary.qml
+msgid "All services finished starting after %1."
+msgstr ""
+
+#: contents/ui/configGeneral.qml
+msgctxt "@label:spinbox"
+msgid "Boots in the list:"
+msgstr ""
+
+#: contents/ui/configGeneral.qml
+msgctxt "@action:button"
+msgid "Clear History"
+msgstr ""
+
+#: contents/ui/configGeneral.qml
+msgctxt "@title:group"
+msgid "Service Start Times"
+msgstr ""
+
+#: contents/ui/configGeneral.qml
+msgid "Shown in the details of the current boot."
 msgstr ""
 
 #: contents/ui/configGeneral.qml
@@ -29,31 +129,13 @@ msgid "Sort by:"
 msgstr ""
 
 #: contents/ui/configGeneral.qml
-msgctxt "@item:inlistbox sort charts by"
-msgid "Duration"
+msgctxt "@item:inlistbox sort services by"
+msgid "Duration, slowest first"
 msgstr ""
 
 #: contents/ui/configGeneral.qml
-msgctxt "@item:inlistbox sort charts by"
-msgid "Date"
-msgstr ""
-
-#: contents/ui/configGeneral.qml
-msgid "Stages and services in the order they started, the newest boot first."
-msgstr ""
-
-#: contents/ui/configGeneral.qml
-msgid "The slowest stages, services and boots first."
-msgstr ""
-
-#: contents/ui/configGeneral.qml
-msgctxt "@label:checkbox group"
-msgid "Services:"
-msgstr ""
-
-#: contents/ui/configGeneral.qml
-msgctxt "@option:check"
-msgid "Show service start times"
+msgctxt "@item:inlistbox sort services by"
+msgid "Date, in the order they started"
 msgstr ""
 
 #: contents/ui/configGeneral.qml
@@ -85,78 +167,6 @@ msgstr ""
 msgid "Services that held up the boot are always shown."
 msgstr ""
 
-#: contents/ui/configGeneral.qml
-msgctxt "@label:checkbox group"
-msgid "History:"
-msgstr ""
-
-#: contents/ui/configGeneral.qml
-msgctxt "@option:check"
-msgid "Show previous boots"
-msgstr ""
-
-#: contents/ui/configGeneral.qml
-msgctxt "@label:spinbox"
-msgid "Boots to show:"
-msgstr ""
-
-#: contents/ui/configGeneral.qml
-msgctxt "@action:button"
-msgid "Clear History"
-msgstr ""
-
-#: contents/ui/FullView.qml contents/ui/main.qml
-msgid "Boot times are not available"
-msgstr ""
-
-#: contents/ui/FullView.qml contents/ui/main.qml
-msgid "Reading boot times…"
-msgstr ""
-
-#: contents/ui/FullView.qml
-msgid "systemd did not report any boot timestamps."
-msgstr ""
-
-#: contents/ui/FullView.qml
-msgid "from power on to the login screen"
-msgstr ""
-
-#: contents/ui/FullView.qml
-msgid "from power on until startup finished"
-msgstr ""
-
-#: contents/ui/FullView.qml
-msgctxt "@label stage name and its duration, e.g. Kernel 0.9 s"
-msgid "%1 %2"
-msgstr ""
-
-#: contents/ui/FullView.qml
-msgid "Some services are still starting…"
-msgstr ""
-
-#: contents/ui/FullView.qml
-msgid "All services finished starting after %1."
-msgstr ""
-
-#: contents/ui/FullView.qml
-msgctxt "@title history sorted by date"
-msgid "Time to login screen, last boot"
-msgid_plural "Time to login screen, last %1 boots, newest first"
-msgstr[0] ""
-msgstr[1] ""
-
-#: contents/ui/FullView.qml
-msgctxt "@title history sorted by duration"
-msgid "Time to login screen, last boot"
-msgid_plural "Time to login screen, last %1 boots, slowest first"
-msgstr[0] ""
-msgstr[1] ""
-
-#: contents/ui/FullView.qml
-msgctxt "@info:tooltip stage name and duration"
-msgid "%1: %2"
-msgstr ""
-
 #: contents/ui/main.qml
 msgctxt "@label boot stage: time spent in the UEFI/BIOS"
 msgid "Firmware"
@@ -185,6 +195,11 @@ msgstr ""
 #: contents/ui/main.qml
 msgctxt "@label boot stage: services still starting after the login screen appeared"
 msgid "After login screen"
+msgstr ""
+
+#: contents/ui/main.qml
+msgctxt "@info:tooltip stage name and duration"
+msgid "%1: %2"
 msgstr ""
 
 #: contents/ui/main.qml
@@ -227,6 +242,10 @@ msgstr ""
 #: contents/ui/ServiceWaterfall.qml
 msgctxt "@title"
 msgid "Service start times"
+msgstr ""
+
+#: contents/ui/ServiceWaterfall.qml
+msgid "Service start times appear once startup has finished."
 msgstr ""
 
 #: contents/ui/ServiceWaterfall.qml

@@ -23,40 +23,125 @@ msgctxt "@title"
 msgid "General"
 msgstr "Allgemein"
 
+#: contents/ui/BootDetail.qml
+msgctxt "@action:button"
+msgid "Back"
+msgstr "Zurück"
+
+#: contents/ui/BootDetail.qml contents/ui/BootList.qml
+msgctxt "@title"
+msgid "Current boot"
+msgstr "Aktueller Systemstart"
+
+#: contents/ui/BootDetail.qml
+msgctxt "@title"
+msgid "Previous boot"
+msgstr "Früherer Systemstart"
+
+#: contents/ui/BootDetail.qml
+msgid ""
+"Service start times are only available for the current boot: systemd forgets "
+"them when the computer restarts."
+msgstr ""
+"Der Start der Dienste ist nur für den aktuellen Systemstart verfügbar: "
+"systemd vergisst ihn beim Neustart des Computers."
+
+#: contents/ui/BootList.qml contents/ui/main.qml
+msgid "Boot times are not available"
+msgstr "Startzeiten sind nicht verfügbar"
+
+#: contents/ui/BootList.qml contents/ui/main.qml
+msgid "Reading boot times…"
+msgstr "Startzeiten werden gelesen …"
+
+#: contents/ui/BootList.qml
+msgid "systemd did not report any boot timestamps."
+msgstr "systemd hat keine Startzeitstempel gemeldet."
+
+#: contents/ui/BootList.qml
+msgctxt "@info accessible"
+msgid "Current boot, %1"
+msgstr "Aktueller Systemstart, %1"
+
+#: contents/ui/BootList.qml
+msgctxt "@info accessible"
+msgid "Latest boot, %1"
+msgstr "Letzter Systemstart, %1"
+
+#: contents/ui/BootList.qml
+msgctxt "@info accessible"
+msgid "Opens the details of this boot"
+msgstr "Öffnet die Details dieses Systemstarts"
+
+#: contents/ui/BootList.qml
+msgctxt "@title"
+msgid "Latest boot"
+msgstr "Letzter Systemstart"
+
+#: contents/ui/BootList.qml
+msgctxt "@title"
+msgid "Previous boots"
+msgstr "Frühere Systemstarts"
+
+#: contents/ui/BootList.qml
+msgctxt "@info accessible: boot date, time to login screen, stages"
+msgid "%1, %2 to the login screen. %3"
+msgstr "%1, %2 bis zum Anmeldebildschirm. %3"
+
+#: contents/ui/BootSummary.qml
+msgid "from power on to the login screen"
+msgstr "vom Einschalten bis zum Anmeldebildschirm"
+
+#: contents/ui/BootSummary.qml
+msgid "from power on until startup finished"
+msgstr "vom Einschalten bis zum Ende des Systemstarts"
+
+#: contents/ui/BootSummary.qml
+msgctxt "@label stage name and its duration, e.g. Kernel 0.9 s"
+msgid "%1 %2"
+msgstr "%1 %2"
+
+#: contents/ui/BootSummary.qml
+msgid "Some services are still starting…"
+msgstr "Einige Dienste starten noch …"
+
+#: contents/ui/BootSummary.qml
+msgid "All services finished starting after %1."
+msgstr "Alle Dienste waren nach %1 gestartet."
+
+#: contents/ui/configGeneral.qml
+msgctxt "@label:spinbox"
+msgid "Boots in the list:"
+msgstr "Systemstarts in der Liste:"
+
+#: contents/ui/configGeneral.qml
+msgctxt "@action:button"
+msgid "Clear History"
+msgstr "Verlauf löschen"
+
+#: contents/ui/configGeneral.qml
+msgctxt "@title:group"
+msgid "Service Start Times"
+msgstr "Start der Dienste"
+
+#: contents/ui/configGeneral.qml
+msgid "Shown in the details of the current boot."
+msgstr "Wird in den Details des aktuellen Systemstarts angezeigt."
+
 #: contents/ui/configGeneral.qml
 msgctxt "@label:listbox"
 msgid "Sort by:"
 msgstr "Sortieren nach:"
 
 #: contents/ui/configGeneral.qml
-msgctxt "@item:inlistbox sort charts by"
-msgid "Duration"
-msgstr "Dauer"
+msgctxt "@item:inlistbox sort services by"
+msgid "Duration, slowest first"
+msgstr "Dauer, langsamste zuerst"
 
 #: contents/ui/configGeneral.qml
-msgctxt "@item:inlistbox sort charts by"
-msgid "Date"
-msgstr "Datum"
-
-#: contents/ui/configGeneral.qml
-msgid "Stages and services in the order they started, the newest boot first."
-msgstr ""
-"Phasen und Dienste in der Reihenfolge ihres Starts, der neueste Systemstart "
-"zuerst."
-
-#: contents/ui/configGeneral.qml
-msgid "The slowest stages, services and boots first."
-msgstr "Die langsamsten Phasen, Dienste und Systemstarts zuerst."
-
-#: contents/ui/configGeneral.qml
-msgctxt "@label:checkbox group"
-msgid "Services:"
-msgstr "Dienste:"
-
-#: contents/ui/configGeneral.qml
-msgctxt "@option:check"
-msgid "Show service start times"
-msgstr "Startzeiten der Dienste anzeigen"
+msgctxt "@item:inlistbox sort services by"
+msgid "Date, in the order they started"
+msgstr "Datum, in der Reihenfolge ihres Starts"
 
 #: contents/ui/configGeneral.qml
 msgctxt "@label:listbox"
@@ -86,78 +171,6 @@ msgstr "%1 ms"
 #: contents/ui/configGeneral.qml
 msgid "Services that held up the boot are always shown."
 msgstr "Dienste, die den Start aufgehalten haben, werden immer angezeigt."
-
-#: contents/ui/configGeneral.qml
-msgctxt "@label:checkbox group"
-msgid "History:"
-msgstr "Verlauf:"
-
-#: contents/ui/configGeneral.qml
-msgctxt "@option:check"
-msgid "Show previous boots"
-msgstr "Frühere Systemstarts anzeigen"
-
-#: contents/ui/configGeneral.qml
-msgctxt "@label:spinbox"
-msgid "Boots to show:"
-msgstr "Anzuzeigende Starts:"
-
-#: contents/ui/configGeneral.qml
-msgctxt "@action:button"
-msgid "Clear History"
-msgstr "Verlauf löschen"
-
-#: contents/ui/FullView.qml contents/ui/main.qml
-msgid "Boot times are not available"
-msgstr "Startzeiten sind nicht verfügbar"
-
-#: contents/ui/FullView.qml contents/ui/main.qml
-msgid "Reading boot times…"
-msgstr "Startzeiten werden gelesen …"
-
-#: contents/ui/FullView.qml
-msgid "systemd did not report any boot timestamps."
-msgstr "systemd hat keine Startzeitstempel gemeldet."
-
-#: contents/ui/FullView.qml
-msgid "from power on to the login screen"
-msgstr "vom Einschalten bis zum Anmeldebildschirm"
-
-#: contents/ui/FullView.qml
-msgid "from power on until startup finished"
-msgstr "vom Einschalten bis zum Ende des Systemstarts"
-
-#: contents/ui/FullView.qml
-msgctxt "@label stage name and its duration, e.g. Kernel 0.9 s"
-msgid "%1 %2"
-msgstr "%1 %2"
-
-#: contents/ui/FullView.qml
-msgid "Some services are still starting…"
-msgstr "Einige Dienste starten noch …"
-
-#: contents/ui/FullView.qml
-msgid "All services finished starting after %1."
-msgstr "Alle Dienste waren nach %1 gestartet."
-
-#: contents/ui/FullView.qml
-msgctxt "@title history sorted by date"
-msgid "Time to login screen, last boot"
-msgid_plural "Time to login screen, last %1 boots, newest first"
-msgstr[0] "Zeit bis zum Anmeldebildschirm, letzter Start"
-msgstr[1] "Zeit bis zum Anmeldebildschirm, letzte %1 Starts, neueste zuerst"
-
-#: contents/ui/FullView.qml
-msgctxt "@title history sorted by duration"
-msgid "Time to login screen, last boot"
-msgid_plural "Time to login screen, last %1 boots, slowest first"
-msgstr[0] "Zeit bis zum Anmeldebildschirm, letzter Start"
-msgstr[1] "Zeit bis zum Anmeldebildschirm, letzte %1 Starts, langsamste zuerst"
-
-#: contents/ui/FullView.qml
-msgctxt "@info:tooltip stage name and duration"
-msgid "%1: %2"
-msgstr "%1: %2"
 
 #: contents/ui/main.qml
 msgctxt "@label boot stage: time spent in the UEFI/BIOS"
@@ -189,6 +202,11 @@ msgctxt ""
 "@label boot stage: services still starting after the login screen appeared"
 msgid "After login screen"
 msgstr "Nach dem Anmeldebildschirm"
+
+#: contents/ui/main.qml
+msgctxt "@info:tooltip stage name and duration"
+msgid "%1: %2"
+msgstr "%1: %2"
 
 #: contents/ui/main.qml
 msgctxt "@label duration in seconds, short unit"
@@ -231,6 +249,11 @@ msgstr "Startet noch …"
 msgctxt "@title"
 msgid "Service start times"
 msgstr "Start der Dienste"
+
+#: contents/ui/ServiceWaterfall.qml
+msgid "Service start times appear once startup has finished."
+msgstr ""
+"Der Start der Dienste erscheint, sobald der Systemstart abgeschlossen ist."
 
 #: contents/ui/ServiceWaterfall.qml
 msgid "Service timings are not available."

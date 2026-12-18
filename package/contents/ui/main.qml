@@ -19,19 +19,21 @@ PlasmoidItem {
   property var report: null
   property bool failed: false
   property int retries: 0
-  // Parsed per-service timings (BootTime.parseServices), read only when the
-  // service waterfall is switched on and startup has finished.
+  // Parsed per-service timings (BootTime.parseServices) of the running boot.
+  // Read lazily: only once the current boot's detail page asks for them and
+  // startup has finished. Kept until the widget restarts.
   property var services: null
   property bool servicesFailed: false
   property int servicesRetries: 0
-  readonly property bool wantServices: Plasmoid.configuration.showServices
+  property bool servicesRequested: false
   // True while "Copy Boot Report" reads the system details and unit timings.
   property bool exporting: false
-  // How every chart is ordered: BootTime.SORT_DURATION or BootTime.SORT_DATE.
+  // Order of the service chart: BootTime.SORT_DURATION or BootTime.SORT_DATE.
   readonly property int sortBy: Plasmoid.configuration.sortBy
-  // The latest boots (as many as the settings ask for), in that order.
-  readonly property var history: BootTime.sortBoots(BootTime.parseHistory(Plasmoid.configuration.history)
-    .slice(0, Plasmoid.configuration.historySize), sortBy)
+  // The boots in the list, newest first: the running boot and up to four
+  // previous ones (as many as the settings ask for, five at most).
+  readonly property var boots: BootTime.listBoots(BootTime.parseHistory(Plasmoid.configuration.history),
+                                                  report, Plasmoid.configuration.historySize)
 
   // Chart colors follow the active Plasma theme: a separate validated set
   // for light and dark backgrounds. All text uses the theme's own colors.
@@ -50,6 +52,19 @@ PlasmoidItem {
                  "After login screen")
   })
 
+  function formatBootDate(epoch) {
+    if (!epoch) {
+      return "";
+    }
+    return Qt.formatDateTime(new Date(epoch * 1000), Qt.locale().dateTimeFormat(Locale.ShortFormat));
+  }
+
+  // Screen readers get every stage as text, since the bars are only shapes.
+  function accessibleSummary(parts) {
+    return parts.map(p => i18nc("@info:tooltip stage name and duration", "%1: %2",
+                                stageNames[p.key], seconds(p.ms))).join(", ");
+  }
+
   function seconds(ms) {
     return i18nc("@label duration in seconds, short unit", "%1 s",
                  Number(ms / 1000).toLocaleString(Qt.locale(), "f", 1));
@@ -67,8 +82,14 @@ PlasmoidItem {
     executable.connectSource(BootTime.COMMAND);
   }
 
+  // Called by the current boot's detail page.
+  function requestServices() {
+    servicesRequested = true;
+    refreshServices();
+  }
+
   function refreshServices() {
-    if (wantServices && report && report.finished && !services) {
+    if (servicesRequested && report && report.finished && !services) {
       executable.connectSource(BootTime.SERVICES_COMMAND);
     }
   }
@@ -85,7 +106,6 @@ PlasmoidItem {
     services = next;
   }
 
-  onWantServicesChanged: refreshServices()
 
   // Builds the boot report (Markdown with the data as CSV) and puts it on the
   // clipboard. Reads fresh unit timings, so it works with the waterfall off.

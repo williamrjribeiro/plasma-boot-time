@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 William R. J. Ribeiro
+
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import org.kde.plasma.components as PlasmaComponents
+import org.kde.plasma.extras as PlasmaExtras
+
+import "../code/boottime.js" as BootTime
+
+// The list page: up to five boots, newest first. The newest is shown at full
+// size; older ones as one thin bar each, all on one scale so their lengths
+// compare. Every bar lists its slowest stage first. Choosing a boot opens
+// its detail page.
+ColumnLayout {
+  id: list
+
+  // Emitted with the boot ID of the chosen boot.
+  signal opened(string bootId)
+
+  readonly property var latest: root.boots.length > 0 ? root.boots[0] : null
+  readonly property var older: root.boots.slice(1)
+  readonly property bool latestIsRunning: !!latest && !!root.report && latest.id === root.report.bootId
+  readonly property real olderScale: {
+    let max = 0;
+    for (const entry of older) {
+      max = Math.max(max, BootTime.sumMs(BootTime.loginSegments(entry)));
+    }
+    return max;
+  }
+  // Space between the edge and the content of each row; the detail page uses
+  // the same, so the content does not jump during the slide.
+  readonly property real inset: Kirigami.Units.smallSpacing * 2
+  // Index of the boot whose page was last opened, to give it focus back.
+  property int lastOpened: -1
+
+  function open(index, bootId) {
+    lastOpened = index;
+    opened(bootId);
+  }
+
+  // Back from a detail page: keyboard users continue where they were.
+  QQC2.StackView.onActivated: {
+    const item = lastOpened === 0 ? latestDelegate : olderRepeater.itemAt(lastOpened - 1);
+    if (item) {
+      item.forceActiveFocus();
+    }
+  }
+
+  spacing: Kirigami.Units.smallSpacing
+
+  PlasmaExtras.PlaceholderMessage {
+    Layout.fillWidth: true
+    Layout.margins: Kirigami.Units.largeSpacing
+    visible: !list.latest
+    iconName: root.failed ? "dialog-warning" : "chronometer"
+    text: root.failed ? i18n("Boot times are not available") : i18n("Reading boot times…")
+    explanation: root.failed ? i18n("systemd did not report any boot timestamps.") : ""
+  }
+
+  // The newest boot, at full size for emphasis.
+  PlasmaComponents.ItemDelegate {
+    id: latestDelegate
+
+    Layout.fillWidth: true
+    visible: !!list.latest
+    hoverEnabled: true
+    leftPadding: list.inset
+    rightPadding: list.inset
+
+    Accessible.name: !list.latest ? ""
+      : (list.latestIsRunning ? i18nc("@info accessible", "Current boot, %1", root.formatBootDate(list.latest.epoch))
+                              : i18nc("@info accessible", "Latest boot, %1", root.formatBootDate(list.latest.epoch)))
+        + ". " + root.accessibleSummary(summary.parts)
+    Accessible.description: i18nc("@info accessible", "Opens the details of this boot")
+
+    onClicked: list.open(0, list.latest.id)
+    Keys.onReturnPressed: clicked()
+    Keys.onEnterPressed: clicked()
+
+    contentItem: ColumnLayout {
+      spacing: Kirigami.Units.smallSpacing
+
+      RowLayout {
+        Layout.fillWidth: true
+        spacing: Kirigami.Units.smallSpacing
+
+        PlasmaComponents.Label {
+          text: list.latestIsRunning ? i18nc("@title", "Current boot") : i18nc("@title", "Latest boot")
+          font.weight: Font.DemiBold
+        }
+        PlasmaComponents.Label {
+          Layout.fillWidth: true
+          text: list.latest ? root.formatBootDate(list.latest.epoch) : ""
+          opacity: 0.8
+          elide: Text.ElideRight
+        }
+        // A quiet chevron: it shows the row opens, without competing with the data colors.
+        Kirigami.Icon {
+          Layout.preferredWidth: Kirigami.Units.iconSizes.small
+          Layout.preferredHeight: Kirigami.Units.iconSizes.small
+          source: list.LayoutMirroring.enabled ? "go-previous-symbolic" : "go-next-symbolic"
+          isMask: true
+          color: Kirigami.Theme.textColor
+          opacity: 0.6
+        }
+      }
+
+      BootSummary {
+        id: summary
+        Layout.fillWidth: true
+        entry: list.latest
+        live: list.latestIsRunning ? root.report : null
+      }
+    }
+  }
+
+  Kirigami.Heading {
+    Layout.fillWidth: true
+    Layout.topMargin: Kirigami.Units.largeSpacing
+    Layout.leftMargin: list.inset
+    Layout.rightMargin: list.inset
+    visible: list.older.length > 0
+    level: 5
+    text: i18nc("@title", "Previous boots")
+  }
+
+  // Older boots: one row each, time to the login screen.
+  Repeater {
+    id: olderRepeater
+    model: list.older
+
+    delegate: PlasmaComponents.ItemDelegate {
+      id: row
+
+      required property var modelData
+      required property int index
+      readonly property var parts: BootTime.slowestFirst(BootTime.visibleSegments(BootTime.loginSegments(modelData)))
+
+      Layout.fillWidth: true
+      hoverEnabled: true
+      leftPadding: list.inset
+      rightPadding: list.inset
+
+      Accessible.name: i18nc("@info accessible: boot date, time to login screen, stages",
+                             "%1, %2 to the login screen. %3", root.formatBootDate(modelData.epoch),
+                             root.seconds(BootTime.entryLoginMs(modelData)), root.accessibleSummary(parts))
+      Accessible.description: i18nc("@info accessible", "Opens the details of this boot")
+
+      onClicked: list.open(index + 1, modelData.id)
+      Keys.onReturnPressed: clicked()
+      Keys.onEnterPressed: clicked()
+
+      contentItem: RowLayout {
+        spacing: Kirigami.Units.smallSpacing
+
+        PlasmaComponents.Label {
+          text: root.formatBootDate(row.modelData.epoch)
+          font.pointSize: Kirigami.Theme.smallFont.pointSize
+          opacity: 0.8
+        }
+        StageBar {
+          Layout.fillWidth: true
+          Layout.alignment: Qt.AlignVCenter
+          parts: row.parts
+          colors: root.stageColors
+          scaleMs: list.olderScale
+          barHeight: 8
+          blockRadius: 2
+          Accessible.ignored: true
+        }
+        PlasmaComponents.Label {
+          text: root.seconds(BootTime.entryLoginMs(row.modelData))
+          font.pointSize: Kirigami.Theme.smallFont.pointSize
+          // Tabular figures keep the column of numbers aligned.
+          font.features: { "tnum": 1 }
+        }
+        // A quiet chevron: it shows the row opens, without competing with the data colors.
+        Kirigami.Icon {
+          Layout.preferredWidth: Kirigami.Units.iconSizes.small
+          Layout.preferredHeight: Kirigami.Units.iconSizes.small
+          source: row.LayoutMirroring.enabled ? "go-previous-symbolic" : "go-next-symbolic"
+          isMask: true
+          color: Kirigami.Theme.textColor
+          opacity: 0.6
+        }
+      }
+    }
+  }
+
+  // Keeps the list packed at the top when the widget is taller than needed.
+  Item {
+    Layout.fillHeight: true
+  }
+}

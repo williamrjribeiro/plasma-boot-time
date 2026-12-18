@@ -12,8 +12,9 @@ import "../code/boottime.js" as BootTime
 
 // When each service started and how long it took, as a waterfall like the
 // Network tab of browser developer tools: one row per service (slowest
-// first, or in the order they started), its name on the left, its duration on the right and a bar on a
-// shared time axis in between. Bars that overlap vertically ran in parallel.
+// first, or in the order they started), its name on the left, its duration
+// on the right and a bar on a shared time axis in between. Bars that overlap
+// on the time axis ran in parallel. Shown on the running boot's detail page.
 // Services on the critical chain (the ones that held up the login screen)
 // are drawn in the accent color, the rest in gray.
 ColumnLayout {
@@ -41,10 +42,7 @@ ColumnLayout {
   readonly property real loginMs: report && report.marks.login !== null ? report.marks.login : -1
 
   readonly property int rowHeight: Math.ceil(smallMetrics.height) + 4
-  // Enough for a typical boot at the default filter; longer lists scroll.
-  readonly property int maxVisibleRows: 25
-  // Rows, headers and the axis share the width left next to the scroll bar.
-  readonly property real rowWidth: scroller.availableWidth > 0 ? scroller.availableWidth : width
+  readonly property real rowWidth: width
   readonly property real nameWidth: Math.min(rowWidth * 0.38, Kirigami.Units.gridUnit * 12)
   readonly property real timeWidth: timeMetrics.width + Kirigami.Units.smallSpacing
   readonly property real plotX: nameWidth + Kirigami.Units.smallSpacing
@@ -85,7 +83,9 @@ ColumnLayout {
   PlasmaComponents.Label {
     Layout.fillWidth: true
     visible: !chart.services
-    text: root.servicesFailed ? i18n("Service timings are not available.") : i18n("Reading service timings…")
+    text: chart.report && !chart.report.finished ? i18n("Service start times appear once startup has finished.")
+      : root.servicesFailed ? i18n("Service timings are not available.")
+      : i18n("Reading service timings…")
     font.pointSize: Kirigami.Theme.smallFont.pointSize
     opacity: 0.8
     wrapMode: Text.WordWrap
@@ -125,18 +125,14 @@ ColumnLayout {
     }
   }
 
-  PlasmaComponents.ScrollView {
-    id: scroller
-
+  // All rows; the detail page scrolls when they do not fit.
+  Item {
     Layout.fillWidth: true
-    Layout.preferredHeight: Math.min(chart.rows.length, chart.maxVisibleRows) * chart.rowHeight
+    Layout.preferredHeight: chart.rows.length * chart.rowHeight
     visible: chart.rows.length > 0
-    contentWidth: availableWidth
-    PlasmaComponents.ScrollBar.horizontal.policy: PlasmaComponents.ScrollBar.AlwaysOff
 
     Item {
-      width: scroller.availableWidth
-      implicitHeight: chart.rows.length * chart.rowHeight
+      anchors.fill: parent
 
       // Grid lines at each tick.
       Repeater {

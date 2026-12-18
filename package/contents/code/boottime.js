@@ -126,30 +126,29 @@ function entryLoginMs(entry) {
     return entry.loginMs !== null && entry.loginMs !== undefined ? entry.loginMs : sumMs(entrySegments(entry));
 }
 
-// History entries, slowest boot first; ties keep the newest first.
-function slowestBoots(list) {
-    return list.slice().sort(function (a, b) {
-        return entryLoginMs(b) - entryLoginMs(a) || (b.epoch || 0) - (a.epoch || 0);
-    });
-}
-
-// The "Sort by" setting: by duration (slowest first) or by date (stages and
-// services in the order they started, the newest boot first).
+// The "Sort services by" setting: by duration (slowest first) or by date
+// (in the order they started).
 var SORT_DURATION = 0;
 var SORT_DATE = 1;
 
-function sortParts(parts, sortBy) {
-    if (sortBy === SORT_DATE) {
-        return parts.slice().sort(function (a, b) { return a.slot - b.slot; });
+// Boots shown in the list. The list is always newest first.
+var MAX_LIST = 5;
+
+// The boots for the list: the saved history with the running boot merged in
+// (it is saved only once startup finishes), newest first, at most max.
+function listBoots(history, report, max) {
+    var list = history.slice();
+    if (report && report.ok && report.bootId) {
+        list = mergeHistory(list, historyEntry(report), list.length + 1);
+    } else {
+        list.sort(function (a, b) { return (b.epoch || 0) - (a.epoch || 0); });
     }
-    return slowestFirst(parts);
+    return list.slice(0, Math.max(1, Math.min(max || MAX_LIST, MAX_LIST)));
 }
 
-function sortBoots(list, sortBy) {
-    if (sortBy === SORT_DATE) {
-        return list.slice().sort(function (a, b) { return (b.epoch || 0) - (a.epoch || 0); });
-    }
-    return slowestBoots(list);
+// Power on to startup finished (all six stages) of a history entry.
+function entryTotalMs(entry) {
+    return sumMs(entrySegments(entry));
 }
 
 function sumMs(segments) {

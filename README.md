@@ -2,16 +2,21 @@
 
 A KDE Plasma 6 desktop widget that shows how long your computer took to boot, split into its stages. It's made for **Garuda Linux** and other **Arch Linux** based systems.
 
-| Dark theme (Dr460nized) | Light theme (Breeze Light) |
+| List (Dr460nized) | Details of the current boot |
 |---|---|
-| ![Boot Time widget on a dark Plasma theme](docs/screenshot-dark.png) | ![Boot Time widget on a light Plasma theme](docs/screenshot-light.png) |
+| ![The list of boots on a dark Plasma theme](docs/screenshot-list-dark.png) | ![The details of the current boot, with service start times](docs/screenshot-detail-dark.png) |
 
-_Some history rows in these screenshots use sample data._
+_The older boots in these screenshots are partly sample data._
 
 ## What it shows
 
-- **Time to the login screen**, from pressing the power button to the moment the login screen started.
-- **One bar split into stages**, sized by how long each took, slowest first by default (each stage keeps its color wherever it sits):
+The widget opens on a **list of your last boots**, newest first. Click a boot (or select it with the keyboard and press Enter) to open its **details**. The back button, Escape, Backspace, Alt+Left or the mouse's back button returns to the list. Pages slide in and out; the animation follows Plasma's animation speed and is off when animations are turned off.
+
+### The list
+
+- **The current boot, at full size:** the time to the login screen, from pressing the power button to the moment the login screen started, and one bar split into stages.
+- **Up to four previous boots**, one thin bar each, all on one scale so you can spot when an update made booting slower. Each row shows its date and its time to the login screen.
+- **Every bar lists its slowest stage first.** Each stage keeps its color wherever it sits:
 
   | Stage | What happens |
   |---|---|
@@ -22,43 +27,44 @@ _Some history rows in these screenshots use sample data._
   | System startup | systemd starts services until the login screen appears |
   | After login screen | services that were still starting after the login screen appeared |
 
-- **History** of your last boots (2 to 30, default 10), slowest boot first by default, so you can spot when an update made booting slower. Each row shows its date.
-- **Service start times** as a waterfall (optional, off by default; see below).
+The list always fits the widget. In a panel, the widget shows the time to the login screen, and clicking it opens the list in a popup.
 
-### Sort by
+### Details
 
-Every chart follows the **Sort by** setting:
+The details page shows one boot at full size, with every stage and its time. For the **current boot**, it also shows when each service started:
 
-- **Duration** (default): the slowest stage on the left, and the slowest service and boot at the top.
-- **Date**: stages and services in the order they started, and the newest boot at the top. The service chart then reads like a classic waterfall, from top left to bottom right.
-
-![Boot Time sorted by date](docs/screenshot-sort-by-date.png)
-
-On the desktop the widget always shows the chart. In a panel it shows the time to the login screen, and clicking it opens the chart.
-
-## Service start times
-
-Turn this on in the widget's settings (**Services: Show service start times**). It adds a waterfall of the services systemd started during boot, read like the Network tab of a browser's developer tools:
-
-| Until the login screen (default) | Until all services finished |
+| Previous boot | Brazilian Portuguese |
 |---|---|
-| ![Service start times, up to the login screen](docs/screenshot-services-dark.png) | ![Service start times, until startup finished](docs/screenshot-services-until-finished.png) |
+| ![The details of a previous boot](docs/screenshot-detail-previous.png) | ![The details of the current boot in Brazilian Portuguese](docs/screenshot-detail-pt_BR.png) |
 
-- **One row per service**, slowest first, with its name on the left and how long it took on the right, like the Network tab sorted by its Time column. With **Sort by: Date**, rows follow their start time instead.
+The service timings are read only when you open the current boot's details, once startup has finished. systemd keeps them only until the next restart, so previous boots have none.
+
+### Service start times
+
+A waterfall of the services systemd started during boot, read like the Network tab of a browser's developer tools:
+
+- **One row per service**, slowest first, with its name on the left and how long it took on the right, like the Network tab sorted by its Time column. With **Sort by: Date, in the order they started**, rows follow their start time instead.
 - **Bars share one time axis**, counted from power on like the headline. Bars that overlap on the time axis ran at the same time.
 - **A bar that fades out** was still starting when the chart ends (at the login screen, by default).
 - **Colored bars held up the login screen:** they form the critical chain that `systemd-analyze critical-chain` reports. Gray bars ran alongside without delaying it.
 - **With "Until all services finished"**, a vertical line marks when the login screen appeared.
 - **Hover a row** to see the full unit name, when it started and how long it took.
 
-Settings:
-
-- **Time span:** until the login screen, or until every service has finished starting.
-- **Hide services shorter than:** 150 ms by default. Services on the critical chain are always shown. Long lists scroll.
-
 systemd only reports the critical chain from the main system, after it takes over from the initramfs. Services that ran only inside the initramfs (Early boot) are therefore gray, even when they slowed the boot down.
 
+### Settings
+
+- **Boots in the list:** 1 to 5, default 5. **Clear History** forgets the saved boots.
+- **Service start times:**
+  - **Sort by:** duration, slowest first (default), or date, in the order they started.
+  - **Time span:** until the login screen (default), or until every service has finished starting.
+  - **Hide services shorter than:** 150 ms by default. Services on the critical chain are always shown.
+
 ![Widget settings](docs/screenshot-settings.png)
+
+### Light theme
+
+![The list of boots on a light Plasma theme](docs/screenshot-list-light.png)
 
 ## Requirements
 
@@ -93,13 +99,15 @@ See [docs/sample-report.md](docs/sample-report.md) for a full example. The prose
 
 ## How it works
 
-When it loads, the widget runs one read-only command: `systemctl show` for the boot timestamps that systemd records on every boot. When service start times are on, it also runs `systemd-analyze plot --json=short` and `systemd-analyze critical-chain` once startup has finished. It needs no root access, no background service and no network. It checks again every few seconds until systemd reports that startup finished, then saves that boot in its own settings, keyed by the kernel's boot ID. **Copy Boot Report** also reads `/etc/os-release`, `uname -r` and `systemctl --version`.
+When it loads, the widget runs one read-only command: `systemctl show` for the boot timestamps that systemd records on every boot. When you open the current boot's details, it also runs `systemd-analyze plot --json=short` and `systemd-analyze critical-chain`, once startup has finished. It needs no root access, no background service and no network. It checks again every few seconds until systemd reports that startup finished, then saves that boot in its own settings, keyed by the kernel's boot ID. **Copy Boot Report** also reads `/etc/os-release`, `uname -r` and `systemctl --version`.
 
 ## Accessibility
 
 - **Themes:** text uses the colors of your Plasma theme. The bar uses two color sets, one for light themes and one for dark themes, picked automatically. Both sets were checked for color-blind separation and contrast.
 - **Color is never the only cue:** every stage has its name and time in the legend.
-- **Screen readers** get every stage and its time as text, and each service row as text.
+- **Keyboard:** Tab moves between boots, Enter opens one, and Escape, Backspace or Alt+Left goes back. Focus returns to the boot you opened.
+- **Screen readers** get every stage and its time as text, each boot as text, and each service row as text.
+- **Motion:** the page slide follows Plasma's animation speed setting, so turning animations off in System Settings turns it off here too.
 - **Languages:** all text can be translated, and numbers and dates follow your locale. The bars and legend should flip for right-to-left languages; that hasn't been tested yet.
 
 ## Translations
@@ -121,7 +129,7 @@ make package    # build the .plasmoid file for the KDE Store
 ```
 
 - `package/contents/code/boottime.js`: all timing logic, with no Qt dependencies, covered by `tests/`.
-- `package/contents/ui/`: the QML interface (`main.qml`, `FullView.qml`, `CompactView.qml`, `StageBar.qml`, `ServiceWaterfall.qml`, `configGeneral.qml`).
+- `package/contents/ui/`: the QML interface (`main.qml`; `FullView.qml` for list-to-detail navigation; `BootList.qml`, `BootDetail.qml`, `BootSummary.qml`, `StageBar.qml`, `ServiceWaterfall.qml`, `CompactView.qml`, `configGeneral.qml`).
 - `tests/services-sample.txt`: real `systemd-analyze` output used by the tests.
 - `docs/sample-report.md`: the reference boot report. A test compares `buildReport()` with it. After a deliberate format change, bump `REPORT_FORMAT` in `boottime.js` and run `UPDATE_SAMPLE=1 make test`.
 

@@ -5,24 +5,18 @@
       xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
   <kcfgfile name=""/>
   <group name="General">
-    <!-- Order of every chart. 0: by duration, slowest first. 1: by date,
-         stages and services as they started and the newest boot first. -->
+    <!-- Boots in the list, newest first (the newest at full size). -->
+    <entry name="historySize" type="Int">
+      <default>5</default>
+      <min>1</min>
+      <max>5</max>
+    </entry>
+    <!-- Order of the service chart. 0: by duration, slowest first.
+         1: by date, in the order they started. -->
     <entry name="sortBy" type="Int">
       <default>0</default>
       <min>0</min>
       <max>1</max>
-    </entry>
-    <entry name="showHistory" type="Bool">
-      <default>true</default>
-    </entry>
-    <entry name="historySize" type="Int">
-      <default>10</default>
-      <min>2</min>
-      <max>30</max>
-    </entry>
-    <!-- Service waterfall: off by default to keep the widget small. -->
-    <entry name="showServices" type="Bool">
-      <default>false</default>
     </entry>
     <!-- Waterfall time span. 0: until the login screen, 1: until all services finished. -->
     <entry name="serviceRange" type="Int">

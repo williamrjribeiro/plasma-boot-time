@@ -8,48 +8,52 @@ import org.kde.kcmutils as KCM
 import org.kde.kirigami as Kirigami
 
 KCM.SimpleKCM {
-  property alias cfg_sortBy: sortBy.currentIndex
-  property alias cfg_showHistory: showHistory.checked
   property alias cfg_historySize: historySize.value
-  property alias cfg_showServices: showServices.checked
+  property alias cfg_sortBy: sortBy.currentIndex
   property alias cfg_serviceRange: serviceRange.currentIndex
   property alias cfg_serviceMinMs: serviceMinMs.value
   property string cfg_history
 
   Kirigami.FormLayout {
+    QQC2.SpinBox {
+      id: historySize
+      Kirigami.FormData.label: i18nc("@label:spinbox", "Boots in the list:")
+      from: 1
+      to: 5
+    }
+
+    QQC2.Button {
+      icon.name: "edit-clear-history"
+      text: i18nc("@action:button", "Clear History")
+      enabled: cfg_history !== "" && cfg_history !== "[]"
+      onClicked: cfg_history = "[]"
+    }
+
+    Kirigami.Separator {
+      Kirigami.FormData.isSection: true
+      Kirigami.FormData.label: i18nc("@title:group", "Service Start Times")
+    }
+
+    QQC2.Label {
+      Layout.fillWidth: true
+      text: i18n("Shown in the details of the current boot.")
+      font: Kirigami.Theme.smallFont
+      wrapMode: Text.WordWrap
+    }
+
     // Order matches BootTime.SORT_DURATION (0) and BootTime.SORT_DATE (1).
     QQC2.ComboBox {
       id: sortBy
       Kirigami.FormData.label: i18nc("@label:listbox", "Sort by:")
       model: [
-        i18nc("@item:inlistbox sort charts by", "Duration"),
-        i18nc("@item:inlistbox sort charts by", "Date")
+        i18nc("@item:inlistbox sort services by", "Duration, slowest first"),
+        i18nc("@item:inlistbox sort services by", "Date, in the order they started")
       ]
-    }
-
-    QQC2.Label {
-      Layout.fillWidth: true
-      text: sortBy.currentIndex === 1
-        ? i18n("Stages and services in the order they started, the newest boot first.")
-        : i18n("The slowest stages, services and boots first.")
-      font: Kirigami.Theme.smallFont
-      wrapMode: Text.WordWrap
-    }
-
-    Kirigami.Separator {
-      Kirigami.FormData.isSection: true
-    }
-
-    QQC2.CheckBox {
-      id: showServices
-      Kirigami.FormData.label: i18nc("@label:checkbox group", "Services:")
-      text: i18nc("@option:check", "Show service start times")
     }
 
     QQC2.ComboBox {
       id: serviceRange
       Kirigami.FormData.label: i18nc("@label:listbox", "Time span:")
-      enabled: showServices.checked
       model: [
         i18nc("@item:inlistbox time span of the service chart", "Until the login screen"),
         i18nc("@item:inlistbox time span of the service chart", "Until all services finished")
@@ -59,7 +63,6 @@ KCM.SimpleKCM {
     QQC2.SpinBox {
       id: serviceMinMs
       Kirigami.FormData.label: i18nc("@label:spinbox", "Hide services shorter than:")
-      enabled: showServices.checked
       from: 0
       to: 2000
       stepSize: 10
@@ -69,35 +72,9 @@ KCM.SimpleKCM {
 
     QQC2.Label {
       Layout.fillWidth: true
-      enabled: showServices.checked
       text: i18n("Services that held up the boot are always shown.")
       font: Kirigami.Theme.smallFont
       wrapMode: Text.WordWrap
-    }
-
-    Kirigami.Separator {
-      Kirigami.FormData.isSection: true
-    }
-
-    QQC2.CheckBox {
-      id: showHistory
-      Kirigami.FormData.label: i18nc("@label:checkbox group", "History:")
-      text: i18nc("@option:check", "Show previous boots")
-    }
-
-    QQC2.SpinBox {
-      id: historySize
-      Kirigami.FormData.label: i18nc("@label:spinbox", "Boots to show:")
-      enabled: showHistory.checked
-      from: 2
-      to: 30
-    }
-
-    QQC2.Button {
-      icon.name: "edit-clear-history"
-      text: i18nc("@action:button", "Clear History")
-      enabled: cfg_history !== "" && cfg_history !== "[]"
-      onClicked: cfg_history = "[]"
     }
   }
 }

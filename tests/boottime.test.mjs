@@ -10,7 +10,7 @@ const source = readFileSync(new URL("../package/contents/code/boottime.js", impo
 const names = ["COMMAND", "STAGES", "PALETTE_LIGHT", "PALETTE_DARK", "parseKeyValues", "computeReport",
     "visibleSegments", "sumMs", "historyEntry", "parseHistory", "mergeHistory", "entrySegments", "loginSegments", "MAX_HISTORY", "isDark",
     "SERVICES_COMMAND", "parseServices", "buildWaterfall", "axisTicks", "unitLabel",
-    "slowestFirst", "slowestBoots", "entryLoginMs", "SORT_DURATION", "SORT_DATE", "sortParts", "sortBoots",
+    "slowestFirst", "entryLoginMs", "entryTotalMs", "SORT_DURATION", "SORT_DATE", "MAX_LIST", "listBoots",
     "REPORT_FORMAT", "INFO_COMMAND", "EXPORT_COMMAND", "parseReportInfo", "isoTime", "journalBootId", "csvField",
     "markdownTable", "wrapText", "buildReport"];
 const BT = new Function(`${source}\nreturn { ${names.join(", ")} };`)();
@@ -199,35 +199,39 @@ test("the services command only reads data", () => {
     assert.doesNotMatch(BT.SERVICES_COMMAND, /sudo|pkexec|\brm\b|>\s*\/(?!dev\/null)/);
 });
 
-test("stages and boots sort slowest first, keeping their colors", () => {
+test("stages sort slowest first, keeping their colors", () => {
     const r = BT.computeReport(BT.parseKeyValues(SAMPLE));
     const sorted = BT.slowestFirst(BT.visibleSegments(r.segments));
     assert.deepEqual(sorted.map((p) => p.key), ["after", "firmware", "system", "initrd", "loader", "kernel"]);
     assert.equal(sorted[0].slot, BT.STAGES.indexOf("after"));
     // Ties keep the boot order.
     assert.deepEqual(BT.slowestFirst([{ key: "b", ms: 5, slot: 1 }, { key: "a", ms: 5, slot: 0 }]).map((p) => p.key), ["a", "b"]);
-    const boots = [
-        { id: "new", epoch: 3, loginMs: 8000, ms: [1, 2, 3, 4, 5, 6] },
-        { id: "slow", epoch: 2, loginMs: 23000, ms: [1, 2, 3, 4, 5, 6] },
-        { id: "nodm", epoch: 1, loginMs: null, ms: [1000, 1000, 1000, 1000, 1000, 1000] }
-    ];
-    assert.deepEqual(BT.slowestBoots(boots).map((e) => e.id), ["slow", "new", "nodm"]);
-    assert.equal(BT.entryLoginMs(boots[2]), 6000);
-    assert.deepEqual(boots.map((e) => e.id), ["new", "slow", "nodm"], "the input is not changed");
+    const nodm = { id: "nodm", epoch: 1, loginMs: null, ms: [1000, 1000, 1000, 1000, 1000, 1000] };
+    assert.equal(BT.entryLoginMs(nodm), 6000);
+    assert.equal(BT.entryTotalMs({ id: "x", epoch: 1, loginMs: 4000, ms: [1000, 1000, 1000, 1000, 0, 2500] }), 6500);
 });
 
-test("sort by date: stages and services as they started, newest boot first", () => {
-    const r = BT.computeReport(BT.parseKeyValues(SAMPLE));
-    const parts = BT.visibleSegments(r.segments);
-    assert.deepEqual(BT.sortParts(parts, BT.SORT_DATE).map((p) => p.key), BT.STAGES.filter((k) => parts.some((p) => p.key === k)));
-    assert.deepEqual(BT.sortParts(parts, BT.SORT_DURATION), BT.slowestFirst(parts));
-    const boots = [
-        { id: "mid", epoch: 2, loginMs: 23000, ms: [1, 2, 3, 4, 5, 6] },
-        { id: "new", epoch: 3, loginMs: 8000, ms: [1, 2, 3, 4, 5, 6] },
-        { id: "old", epoch: 1, loginMs: 9000, ms: [1, 2, 3, 4, 5, 6] }
-    ];
-    assert.deepEqual(BT.sortBoots(boots, BT.SORT_DATE).map((e) => e.id), ["new", "mid", "old"]);
-    assert.deepEqual(BT.sortBoots(boots, BT.SORT_DURATION).map((e) => e.id), ["mid", "old", "new"]);
+test("the list: newest first, the running boot merged in, at most five", () => {
+    const history = [3, 7, 1, 5, 2, 6, 4].map((n) => ({ id: "b" + n, epoch: n, loginMs: 9000, ms: [1, 2, 3, 4, 5, 6] }));
+    assert.deepEqual(BT.listBoots(history, null, 5).map((e) => e.id), ["b7", "b6", "b5", "b4", "b3"]);
+    assert.deepEqual(BT.listBoots(history, null, 2).map((e) => e.id), ["b7", "b6"]);
+    assert.equal(BT.listBoots(history, null, 99).length, BT.MAX_LIST, "never more than five");
+    assert.equal(BT.listBoots(history, null, 0).length, BT.MAX_LIST, "no setting means five");
+    assert.deepEqual(history.map((e) => e.epoch), [3, 7, 1, 5, 2, 6, 4], "the input is not changed");
+    // The running boot is listed before startup finishes, when it is not saved yet.
+    const running = BT.computeReport(BT.parseKeyValues(SAMPLE.replace(/FinishTimestampMonotonic=\d+/, "FinishTimestampMonotonic=0")
+        .replace("BootEpoch=1797500000", "BootEpoch=8")));
+    assert.equal(running.finished, false);
+    const list = BT.listBoots(history, running, 5);
+    assert.equal(list[0].id, running.bootId);
+    assert.equal(list.length, 5);
+    // A saved boot is replaced by the live one, not listed twice.
+    const saved = [BT.historyEntry(running), ...history];
+    assert.equal(BT.listBoots(saved, running, 5).filter((e) => e.id === running.bootId).length, 1);
+    assert.deepEqual(BT.listBoots([], { ok: false }, 5), []);
+});
+
+test("services sort by date: in the order they started", () => {
     const parsed = BT.parseServices(SERVICES);
     const byDate = BT.buildWaterfall(parsed, { endMs: 4212, minMs: 150, sortBy: BT.SORT_DATE });
     const byTime = BT.buildWaterfall(parsed, { endMs: 4212, minMs: 150 });
