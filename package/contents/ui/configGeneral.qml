@@ -78,7 +78,7 @@ KCM.SimpleKCM {
 
     QQC2.Label {
       Layout.fillWidth: true
-      text: i18n("Services that held up the boot are always shown.")
+      text: i18n("Services on the critical path are always shown.")
       font: Kirigami.Theme.smallFont
       wrapMode: Text.WordWrap
     }

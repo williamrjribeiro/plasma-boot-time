@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Boot Time 0.1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/williamrjribeiro/plasma-boot-time/issues\n"
-"POT-Creation-Date: 2026-12-18 12:11+0000\n"
+"POT-Creation-Date: 2026-12-18 12:29+0000\n"
 "PO-Revision-Date: 2026-12-17 14:00+0000\n"
 "Last-Translator: Boot Time contributors\n"
 "Language-Team: Spanish\n"
@@ -169,8 +169,8 @@ msgid "%1 ms"
 msgstr "%1 ms"
 
 #: contents/ui/configGeneral.qml
-msgid "Services that held up the boot are always shown."
-msgstr "Los servicios que retrasaron el arranque se muestran siempre."
+msgid "Services on the critical path are always shown."
+msgstr "Los servicios en la ruta crítica se muestran siempre."
 
 #: contents/ui/main.qml
 msgctxt "@label boot stage: time spent in the UEFI/BIOS"
@@ -273,8 +273,8 @@ msgstr "Tiempo"
 
 #: contents/ui/ServiceWaterfall.qml
 msgctxt "@info accessible row: unit, stage, start, duration"
-msgid "%1, %2, started at %3, took %4, held up the login screen"
-msgstr "%1, %2, se inició a los %3, tardó %4, retrasó la pantalla de inicio de sesión"
+msgid "%1, %2, started at %3, took %4, on the critical path"
+msgstr "%1, %2, se inició a los %3, tardó %4, en la ruta crítica"
 
 #: contents/ui/ServiceWaterfall.qml
 msgctxt "@info accessible row: unit, stage, start, duration"
@@ -294,13 +294,8 @@ msgstr ""
 
 #: contents/ui/ServiceWaterfall.qml
 msgctxt "@label legend"
-msgid "Held up the login screen"
-msgstr "Retrasó la pantalla de inicio de sesión"
-
-#: contents/ui/ServiceWaterfall.qml
-msgctxt "@label legend"
-msgid "Held up startup"
-msgstr "Retrasó el arranque"
+msgid "On the critical path"
+msgstr "En la ruta crítica"
 
 #: contents/ui/ServiceWaterfall.qml
 msgctxt "@label legend"
@@ -318,5 +313,5 @@ msgid "Service names are colored by boot stage:"
 msgstr "Los nombres de los servicios están coloreados según la etapa del arranque:"
 
 #: contents/ui/ServiceWaterfall.qml
-msgid "Services shorter than %1 are hidden unless they held up the boot."
-msgstr "Los servicios de menos de %1 se ocultan, salvo que hayan retrasado el arranque."
+msgid "Services shorter than %1 are hidden unless they are on the critical path."
+msgstr "Los servicios de menos de %1 se ocultan, salvo que estén en la ruta crítica."

@@ -46,12 +46,12 @@ A waterfall of the services systemd started during boot, read like the Network t
 - **One row per service**, slowest first, with its name on the left and how long it took on the right, like the Network tab sorted by its Time column. With **Sort by: Date, in the order they started**, rows follow their start time instead.
 - **Bars share one time axis**, counted from power on like the headline. Bars that overlap on the time axis ran at the same time.
 - **A bar that fades out** was still starting when the chart ends (at the login screen, by default).
-- **Solid bars held up the login screen:** they form the critical chain that `systemd-analyze critical-chain` reports, and their names are bold. Faded bars ran alongside without delaying it. Bars stay neutral so their fill never looks like a stage color.
+- **Solid bars are on the critical path:** they form the chain that `systemd-analyze critical-chain` reports, and their names are bold. Faded bars ran alongside without delaying it. Bars stay neutral so their fill never looks like a stage color.
 - **Service names and their times are colored by boot stage:** Early boot, System startup or After login screen, using the same stage colors as the stage bar at the top. The legend names the colors, and each row's tooltip and screen reader text name its stage.
 - **With "Until all services finished"**, a vertical line marks when the login screen appeared.
 - **Hover a row** to see the full unit name, its stage, when it started and how long it took.
 
-Most services are not on the critical chain: they started alongside others and finished before they were needed, so they did not change when the login screen appeared. The chain is systemd's own dependency ordering, a good guide to what set the boot time rather than a measure of CPU or disk contention. systemd also reports it only for the main system, after it takes over from the initramfs; services that ran only inside the initramfs (Early boot) therefore have faded bars, even when they slowed the boot down.
+Most services are not on the critical path: they started alongside others and finished before they were needed, so they did not change when the login screen appeared. The path is systemd's own dependency ordering (it calls it the critical chain), a good guide to what set the boot time rather than a measure of CPU or disk contention. systemd also reports it only for the main system, after it takes over from the initramfs; services that ran only inside the initramfs (Early boot) therefore have faded bars, even when they slowed the boot down.
 
 ### Settings
 
@@ -59,7 +59,7 @@ Most services are not on the critical chain: they started alongside others and f
 - **Service start times:** shown in every boot's details; timings are saved for the last five boots.
   - **Sort by:** duration, slowest first (default), or date, in the order they started.
   - **Time span:** until the login screen (default), or until every service has finished starting.
-  - **Hide services shorter than:** 150 ms by default. Services on the critical chain are always shown.
+  - **Hide services shorter than:** 150 ms by default. Services on the critical path are always shown.
 
 ![Widget settings](docs/screenshot-settings.png)
 
@@ -105,7 +105,7 @@ When it loads, the widget runs one read-only command: `systemctl show` for the b
 ## Accessibility
 
 - **Themes:** text uses the colors of your Plasma theme. The bar uses two color sets, one for light themes and one for dark themes, picked automatically. Both sets were checked for color-blind separation and contrast.
-- **Color is never the only cue:** every stage has its name and time in the legend, the service legend names the stage colors, every service row names its stage in its tooltip and for screen readers, and services that held up the login screen have bold names and solid bars (also announced by screen readers). The light theme uses darker text shades so colored service names stay readable on white.
+- **Color is never the only cue:** every stage has its name and time in the legend, the service legend names the stage colors, every service row names its stage in its tooltip and for screen readers, and services on the critical path have bold names and solid bars (also announced by screen readers). The light theme uses darker text shades so colored service names stay readable on white.
 - **Keyboard:** Tab moves between boots, Enter opens one, and Escape, Backspace or Alt+Left goes back. Focus returns to the boot you opened.
 - **Screen readers** get every stage and its time as text, each boot as text, and each service row as text.
 - **Motion:** the page slide follows Plasma's animation speed setting, so turning animations off in System Settings turns it off here too.

@@ -16,9 +16,9 @@ import "../code/boottime.js" as BootTime
 // on the right and a bar on a shared time axis in between. Bars that overlap
 // on the time axis ran in parallel. Shown on a boot's detail page, with the
 // live timings for the running boot or the saved ones for an earlier boot.
-// Bars never use a stage color: services on the critical chain (the ones that
-// held up the login screen) have solid text-colored bars and bold names, while
-// the rest have faded bars. Stage colors are reserved for the service names.
+// Bars never use a stage color: services on the critical path (the chain that
+// set when the boot target was reached) have solid text-colored bars and bold
+// names, while the rest have faded bars. Stage colors are for service names.
 ColumnLayout {
   id: chart
 
@@ -177,7 +177,7 @@ ColumnLayout {
 
           Accessible.role: Accessible.ListItem
           Accessible.name: (modelData.critical
-            ? i18nc("@info accessible row: unit, stage, start, duration", "%1, %2, started at %3, took %4, held up the login screen",
+            ? i18nc("@info accessible row: unit, stage, start, duration", "%1, %2, started at %3, took %4, on the critical path",
                     modelData.label, root.stageNames[row.stage], root.seconds(chart.offsetMs + modelData.startMs), root.duration(modelData.ms))
             : i18nc("@info accessible row: unit, stage, start, duration", "%1, %2, started at %3, took %4",
                     modelData.label, root.stageNames[row.stage], root.seconds(chart.offsetMs + modelData.startMs), root.duration(modelData.ms)))
@@ -285,9 +285,7 @@ ColumnLayout {
         color: chart.criticalColor
       }
       PlasmaComponents.Label {
-        text: chart.loginMs >= 0
-          ? i18nc("@label legend", "Held up the login screen")
-          : i18nc("@label legend", "Held up startup")
+        text: i18nc("@label legend", "On the critical path")
         font.pointSize: Kirigami.Theme.smallFont.pointSize
       }
     }
@@ -347,7 +345,7 @@ ColumnLayout {
   PlasmaComponents.Label {
     Layout.fillWidth: true
     visible: chart.rows.length > 0 && Plasmoid.configuration.serviceMinMs > 0
-    text: i18n("Services shorter than %1 are hidden unless they held up the boot.",
+    text: i18n("Services shorter than %1 are hidden unless they are on the critical path.",
                root.duration(Plasmoid.configuration.serviceMinMs))
     font.pointSize: Kirigami.Theme.smallFont.pointSize
     wrapMode: Text.WordWrap
