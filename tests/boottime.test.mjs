@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 const source = readFileSync(new URL("../package/contents/code/boottime.js", import.meta.url), "utf8")
     .replace(/^\.pragma library\s*$/m, "");
 const names = ["COMMAND", "STAGES", "PALETTE_LIGHT", "PALETTE_DARK", "TEXT_PALETTE_LIGHT", "parseKeyValues", "computeReport",
-    "visibleSegments", "sumMs", "historyEntry", "parseHistory", "mergeHistory", "entrySegments", "MAX_HISTORY", "isDark",
+    "visibleSegments", "sumMs", "historyEntry", "parseHistory", "mergeHistory", "entrySegments", "barSegments", "MAX_HISTORY", "isDark",
     "SERVICES_COMMAND", "parseServices", "buildWaterfall", "axisTicks", "unitLabel",
     "compactServices", "parseServiceStore", "pruneServiceStore", "mergeServiceStore", "reportFromEntry",
     "MAX_SERVICES_BOOTS",
@@ -215,6 +215,20 @@ test("theme detection and palette sizes", () => {
 
 test("the command only reads data", () => {
     assert.doesNotMatch(BT.COMMAND, /sudo|pkexec|\brm\b|>\s*\/(?!dev\/null)/);
+});
+
+test("stage bars stop at the login screen and leave out After login screen", () => {
+    const entry = { id: "a", epoch: 1, loginMs: 15, ms: [1, 2, 3, 4, 5, 6] };
+    const parts = BT.visibleSegments(BT.barSegments(entry));
+    assert.deepEqual(parts.map((p) => p.key), ["firmware", "loader", "kernel", "initrd", "system"]);
+    assert.equal(BT.sumMs(parts), 15, "the bar matches the time to the login screen");
+    assert.equal(BT.entryTotalMs(entry), 21, "total boot time still includes it");
+    // Slots stay tied to the stage, and the input entry is not changed.
+    assert.equal(parts[4].slot, BT.STAGES.indexOf("system"));
+    assert.equal(entry.ms[5], 6);
+    // A boot without a login screen has no after stage to begin with.
+    const noLogin = { ...entry, loginMs: null, ms: [1, 2, 3, 4, 15, 0] };
+    assert.equal(BT.sumMs(BT.visibleSegments(BT.barSegments(noLogin))), 25);
 });
 
 test("history entries report time to the login screen and total boot time", () => {

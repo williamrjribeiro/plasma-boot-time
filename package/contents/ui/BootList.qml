@@ -24,12 +24,12 @@ ColumnLayout {
   readonly property var latest: root.boots.length > 0 ? root.boots[0] : null
   readonly property var older: root.boots.slice(1)
   readonly property bool latestIsRunning: !!latest && !!root.report && latest.id === root.report.bootId
-  // One scale for the older bars, covering the whole boot (every stage), as
-  // on their detail pages.
+  // One scale for the older bars, covering the stages up to the login screen
+  // (or startup finished without one), like the newest bar and the detail page.
   readonly property real olderScale: {
     let max = 0;
     for (const entry of older) {
-      max = Math.max(max, BootTime.entryTotalMs(entry));
+      max = Math.max(max, BootTime.sumMs(BootTime.barSegments(entry)));
     }
     return max;
   }
@@ -130,8 +130,9 @@ ColumnLayout {
     text: i18nc("@title", "Previous boots")
   }
 
-  // Older boots: one row each, all six stages like their detail page. The
-  // number on the right is the time to the login screen.
+  // Older boots: one row each, the same stages as the newest bar and the
+  // detail page (up to the login screen). The number on the right is the time
+  // to the login screen.
   Repeater {
     id: olderRepeater
     model: list.older
@@ -141,7 +142,7 @@ ColumnLayout {
 
       required property var modelData
       required property int index
-      readonly property var parts: BootTime.slowestFirst(BootTime.visibleSegments(BootTime.entrySegments(modelData)))
+      readonly property var parts: BootTime.slowestFirst(BootTime.visibleSegments(BootTime.barSegments(modelData)))
 
       Layout.fillWidth: true
       hoverEnabled: true

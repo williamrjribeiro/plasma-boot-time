@@ -262,6 +262,15 @@ function entrySegments(entry) {
     return segs;
 }
 
+// Stage-bar segments for one boot: the stages up to the login screen. The
+// After login screen time is not a bar segment; the detail waterfall shows
+// the services still running then to the right of the login marker instead.
+function barSegments(entry) {
+    var segs = entrySegments(entry);
+    segs[STAGES.indexOf("after")].ms = 0;
+    return segs;
+}
+
 // Rebuilds the report-shaped object the waterfall reads from a saved history
 // entry. Stages are saved rounded to whole milliseconds, so the login and
 // finish marks can differ from the live boot by a millisecond or two. Like

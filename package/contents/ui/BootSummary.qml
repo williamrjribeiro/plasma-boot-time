@@ -19,7 +19,9 @@ ColumnLayout {
   // The computeReport() result when this is the running boot, else null.
   property var live: null
 
-  readonly property var parts: entry ? BootTime.slowestFirst(BootTime.visibleSegments(BootTime.entrySegments(entry))) : []
+  // The bar stops at the login screen; the note below still reports when
+  // every service finished starting.
+  readonly property var parts: entry ? BootTime.slowestFirst(BootTime.visibleSegments(BootTime.barSegments(entry))) : []
   readonly property bool hasLogin: !!entry && entry.loginMs !== null && entry.loginMs !== undefined
   readonly property bool finished: !live || live.finished
 

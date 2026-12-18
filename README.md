@@ -14,9 +14,9 @@ The widget opens on a **list of your last boots**, newest first. Click a boot (o
 
 ### The list
 
-- **The current boot, at full size:** the time to the login screen, from pressing the power button to the moment the login screen started, and one bar split into stages.
-- **Up to four previous boots**, one thin bar each, all on one scale so you can spot when an update made booting slower. Each row shows its date and its time to the login screen.
-- **Every bar shows all stages of its boot, slowest stage first, with the same colors in the list and in the details.** Each stage keeps its color wherever it sits:
+- **The current boot, at full size:** the time to the login screen, from pressing the power button to the moment the login screen started, and one bar split into the stages up to the login screen.
+- **Up to four previous boots**, one thin bar each, all on one scale so you can spot when an update made booting slower. Each row shows its date and its time to the login screen, with the same stages as the big bar.
+- **Every bar shows the stages up to the login screen, slowest stage first, with the same colors in the list and in the details.** Each stage keeps its color wherever it sits:
 
   | Stage | What happens |
   |---|---|
@@ -25,13 +25,14 @@ The widget opens on a **list of your last boots**, newest first. Click a boot (o
   | Kernel | the Linux kernel starts the hardware drivers |
   | Early boot | the initramfs finds and mounts your disk |
   | System startup | systemd starts services until the login screen appears |
-  | After login screen | services that were still starting after the login screen appeared |
+
+  Services still finishing after the login screen appeared are not a bar segment: the detail waterfall shows them past the login marker instead, and the note under the bar still reports when all services finished starting.
 
 The list always fits the widget. In a panel, the widget shows the time to the login screen, and clicking it opens the list in a popup.
 
 ### Details
 
-The details page shows one boot at full size, with every stage and its time, and when each service started:
+The details page shows one boot at full size, with the stages up to the login screen and their times, and when each service started:
 
 | Previous boot | Brazilian Portuguese |
 |---|---|
@@ -48,7 +49,7 @@ A waterfall of the whole boot (its stages and the services systemd started), rea
 - **Bars share one time axis**, counted from power on like the headline and spanning the whole boot to startup finished. Bars that overlap on the time axis ran at the same time. A vertical line marks the login screen when there was one: a bar that **crosses it** was still starting when the login screen appeared and finished later, and a bar that **starts to its right** began after the login screen. No service bar is cut at the marker.
 - **A service bar that fades out** was still starting when startup finished (the right edge of the chart).
 - **Solid service bars are on the critical path:** they form the chain that `systemd-analyze critical-chain` reports, and their names are bold. Faded service bars ran alongside without delaying it. Service bars stay neutral so their fill never looks like a stage color.
-- **Service names and their times are colored by boot stage:** Early boot, System startup or After login screen (for services that start after the login marker), using the same stage colors as the stage rows and the stage bar at the top. The legend names the colors, and each service row's tooltip and screen reader text name its stage.
+- **Service names and their times are colored by boot stage:** Early boot and System startup use the same stage colors as the stage rows and the stage bar at the top; services that start after the login marker use the green After login screen color. The legend names the colors, and each service row's tooltip and screen reader text name its stage.
 - **Hover a row** to see the name (the full unit name for services), when it started and how long it took; service rows also name their stage.
 
 Most services are not on the critical path: they started alongside others and finished before they were needed, so they did not change when the login screen appeared. The path is systemd's own dependency ordering (it calls it the critical chain), a good guide to what set the boot time rather than a measure of CPU or disk contention. systemd also reports it only for the main system, after it takes over from the initramfs; services that ran only inside the initramfs (Early boot) therefore have faded bars, even when they slowed the boot down.
