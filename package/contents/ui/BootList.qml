@@ -245,7 +245,7 @@ ColumnLayout {
           parts: row.parts
           colors: list.stageColors
           scaleMs: list.olderScale
-          barHeight: 8
+          barHeight: Math.max(6, Math.round(Kirigami.Units.gridUnit * 0.45))
           blockRadius: 2
           Accessible.ignored: true
         }

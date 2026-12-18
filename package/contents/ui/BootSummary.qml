@@ -60,7 +60,6 @@ ColumnLayout {
     visible: summary.parts.length > 0
     parts: summary.parts
     colors: summary.stageColors
-    barHeight: 28
     Accessible.name: summary.format ? summary.format.accessibleSummary(summary.parts) : ""
   }
 

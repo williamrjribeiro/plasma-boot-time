@@ -28,6 +28,7 @@ PlasmaComponents.StackView {
   property int serviceMinMs: 0
   property var stageColors: []
   property var stageTextColors: []
+  property bool inPanel: false
   property bool expanded: false
   property bool exporting: false
   property var format: null
@@ -59,11 +60,20 @@ PlasmaComponents.StackView {
   LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
   LayoutMirroring.childrenInherit: true
 
-  // The list always fits; detail pages scroll inside the same space.
+  // Occupy only the height the visible boots need, growing automatically as
+  // history entries appear or when font size, DPI, or width wrapping changes.
+  // In a panel popup, expand on detail pages so the waterfall has room and
+  // shrink back to the compact list height when returning.
+  readonly property real listHeight: Math.ceil(listPage.implicitHeight)
+  readonly property real detailHeight: Math.max(listHeight, Kirigami.Units.gridUnit * 24)
+
+  implicitWidth: Kirigami.Units.gridUnit * 22
+  implicitHeight: stack.inPanel && stack.depth > 1 ? detailHeight : listHeight
+
   Layout.minimumWidth: Kirigami.Units.gridUnit * 16
-  Layout.preferredWidth: Kirigami.Units.gridUnit * 22
-  Layout.minimumHeight: listPage.implicitHeight
-  Layout.preferredHeight: Math.max(listPage.implicitHeight, Kirigami.Units.gridUnit * 26)
+  Layout.preferredWidth: implicitWidth
+  Layout.minimumHeight: listHeight
+  Layout.preferredHeight: implicitHeight
 
   focus: true
   clip: true

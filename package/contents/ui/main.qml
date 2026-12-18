@@ -359,6 +359,7 @@ PlasmoidItem {
     serviceMinMs: root.serviceMinMs
     stageColors: root.stageColors
     stageTextColors: root.stageTextColors
+    inPanel: root.inPanel
     expanded: root.expanded
     exporting: root.exporting
     format: formatter
