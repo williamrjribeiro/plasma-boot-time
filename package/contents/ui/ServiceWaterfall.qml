@@ -16,8 +16,9 @@ import "../code/boottime.js" as BootTime
 // on the right and a bar on a shared time axis in between. Bars that overlap
 // on the time axis ran in parallel. Shown on a boot's detail page, with the
 // live timings for the running boot or the saved ones for an earlier boot.
-// Services on the critical chain (the ones that held up the login screen)
-// are drawn in the accent color, the rest in gray.
+// Bars never use a stage color: services on the critical chain (the ones that
+// held up the login screen) have solid text-colored bars and bold names, while
+// the rest have faded bars. Stage colors are reserved for the service names.
 ColumnLayout {
   id: chart
 
@@ -55,7 +56,8 @@ ColumnLayout {
   readonly property var ticks: BootTime.axisTicks(offsetMs + fromMs, offsetMs + endMs, plotWidth,
                                                   Kirigami.Units.gridUnit * 2.5)
 
-  readonly property color accentColor: BootTime.stageColor(root.stageColors, "system")
+  // Solid bars for units on the critical chain; faded bars for the rest.
+  readonly property color criticalColor: Kirigami.Theme.textColor
   readonly property color quietColor: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g,
                                               Kirigami.Theme.textColor.b, 0.35)
   readonly property color lineColor: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g,
@@ -194,12 +196,13 @@ ColumnLayout {
             text: row.modelData.label
             color: row.textColor
             font.pointSize: Kirigami.Theme.smallFont.pointSize
+            font.weight: row.modelData.critical ? Font.DemiBold : Font.Normal
             elide: Text.ElideRight
           }
 
           Rectangle {
             id: bar
-            readonly property color fill: row.modelData.critical ? chart.accentColor : chart.quietColor
+            readonly property color fill: row.modelData.critical ? chart.criticalColor : chart.quietColor
             // A service still starting at the edge of the chart fades out
             // instead of ending, so its bar doesn't look finished.
             readonly property real fadeWidth: row.modelData.clipped ? Math.min(width, Kirigami.Units.gridUnit) : 0
@@ -279,7 +282,7 @@ ColumnLayout {
         Layout.preferredWidth: Kirigami.Units.gridUnit * 0.6
         Layout.preferredHeight: Kirigami.Units.gridUnit * 0.6
         radius: 2
-        color: chart.accentColor
+        color: chart.criticalColor
       }
       PlasmaComponents.Label {
         text: chart.loginMs >= 0
