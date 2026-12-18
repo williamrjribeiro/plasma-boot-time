@@ -31,13 +31,13 @@ The list always fits the widget. In a panel, the widget shows the time to the lo
 
 ### Details
 
-The details page shows one boot at full size, with every stage and its time. For the **current boot**, it also shows when each service started:
+The details page shows one boot at full size, with every stage and its time, and when each service started:
 
 | Previous boot | Brazilian Portuguese |
 |---|---|
 | ![The details of a previous boot](docs/screenshot-detail-previous.png) | ![The details of the current boot in Brazilian Portuguese](docs/screenshot-detail-pt_BR.png) |
 
-The service timings are read only when you open the current boot's details, once startup has finished. systemd keeps them only until the next restart, so previous boots have none.
+Service start times are read once startup has finished and saved for your **last five boots**, so the details of earlier boots still show them. Boots saved before the widget kept service timings have no chart; their details say so and still show every stage.
 
 ### Service start times
 
@@ -54,8 +54,8 @@ systemd only reports the critical chain from the main system, after it takes ove
 
 ### Settings
 
-- **Boots in the list:** 1 to 5, default 5. **Clear History** forgets the saved boots.
-- **Service start times:**
+- **Boots in the list:** 1 to 5, default 5. **Clear History** forgets the saved boots and their service timings.
+- **Service start times:** shown in every boot's details; timings are saved for the last five boots.
   - **Sort by:** duration, slowest first (default), or date, in the order they started.
   - **Time span:** until the login screen (default), or until every service has finished starting.
   - **Hide services shorter than:** 150 ms by default. Services on the critical chain are always shown.
@@ -99,7 +99,7 @@ See [docs/sample-report.md](docs/sample-report.md) for a full example. The prose
 
 ## How it works
 
-When it loads, the widget runs one read-only command: `systemctl show` for the boot timestamps that systemd records on every boot. When you open the current boot's details, it also runs `systemd-analyze plot --json=short` and `systemd-analyze critical-chain`, once startup has finished. It needs no root access, no background service and no network. It checks again every few seconds until systemd reports that startup finished, then saves that boot in its own settings, keyed by the kernel's boot ID. **Copy Boot Report** also reads `/etc/os-release`, `uname -r` and `systemctl --version`.
+When it loads, the widget runs one read-only command: `systemctl show` for the boot timestamps that systemd records on every boot. It checks again every few seconds until systemd reports that startup finished, then saves that boot in its own settings, keyed by the kernel's boot ID. At that point it also runs `systemd-analyze plot --json=short` and `systemd-analyze critical-chain` once, without waiting for you to open the details, and saves the service timings for the newest five boots. It needs no root access, no background service and no network. **Copy Boot Report** also reads `/etc/os-release`, `uname -r` and `systemctl --version`.
 
 ## Accessibility
 

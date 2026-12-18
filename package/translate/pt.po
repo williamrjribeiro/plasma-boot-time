@@ -6,9 +6,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Boot Time 0.1.0\n"
-"Report-Msgid-Bugs-To: https://github.com/williamrjribeiro/plasma-boot-time/"
-"issues\n"
-"POT-Creation-Date: 2026-12-18 09:59+0000\n"
+"Report-Msgid-Bugs-To: https://github.com/williamrjribeiro/plasma-boot-time/issues\n"
+"POT-Creation-Date: 2026-12-18 11:29+0000\n"
 "PO-Revision-Date: 2026-12-17 14:00+0000\n"
 "Last-Translator: Boot Time contributors\n"
 "Language-Team: Portuguese\n"
@@ -38,13 +37,14 @@ msgctxt "@title"
 msgid "Previous boot"
 msgstr "Arranque anterior"
 
+#: contents/ui/BootDetail.qml contents/ui/ServiceWaterfall.qml
+msgctxt "@title"
+msgid "Service start times"
+msgstr "Início dos serviços"
+
 #: contents/ui/BootDetail.qml
-msgid ""
-"Service start times are only available for the current boot: systemd forgets "
-"them when the computer restarts."
-msgstr ""
-"O início dos serviços só está disponível para o arranque atual: o systemd "
-"esquece-o quando o computador reinicia."
+msgid "Service start times were not saved for this boot."
+msgstr "Os tempos de início dos serviços não foram guardados para este arranque."
 
 #: contents/ui/BootList.qml contents/ui/main.qml
 msgid "Boot times are not available"
@@ -125,8 +125,8 @@ msgid "Service Start Times"
 msgstr "Início dos serviços"
 
 #: contents/ui/configGeneral.qml
-msgid "Shown in the details of the current boot."
-msgstr "Mostrado nos detalhes do arranque atual."
+msgid "Shown in every boot's details. Service start times are saved for the last five boots."
+msgstr "Mostrado nos detalhes de cada arranque. Os tempos de início dos serviços são guardados para os últimos cinco arranques."
 
 #: contents/ui/configGeneral.qml
 msgctxt "@label:listbox"
@@ -198,8 +198,7 @@ msgid "System startup"
 msgstr "Início do sistema"
 
 #: contents/ui/main.qml
-msgctxt ""
-"@label boot stage: services still starting after the login screen appeared"
+msgctxt "@label boot stage: services still starting after the login screen appeared"
 msgid "After login screen"
 msgstr "Após o ecrã de início de sessão"
 
@@ -244,11 +243,6 @@ msgstr "Iniciado em %1"
 #: contents/ui/main.qml
 msgid "Still starting up…"
 msgstr "Ainda a iniciar…"
-
-#: contents/ui/ServiceWaterfall.qml
-msgctxt "@title"
-msgid "Service start times"
-msgstr "Início dos serviços"
 
 #: contents/ui/ServiceWaterfall.qml
 msgid "Service start times appear once startup has finished."
@@ -318,5 +312,4 @@ msgstr "Ecrã de início de sessão (%1)"
 
 #: contents/ui/ServiceWaterfall.qml
 msgid "Services shorter than %1 are hidden unless they held up the boot."
-msgstr ""
-"Os serviços mais curtos que %1 ficam ocultos, exceto se atrasaram o arranque."
+msgstr "Os serviços mais curtos que %1 ficam ocultos, exceto se atrasaram o arranque."

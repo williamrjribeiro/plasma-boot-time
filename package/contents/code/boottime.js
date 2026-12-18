@@ -216,6 +216,35 @@ function loginSegments(entry) {
     return segs;
 }
 
+// Rebuilds the report-shaped object the waterfall reads from a saved history
+// entry. Stages are saved rounded to whole milliseconds, so the login and
+// finish marks can differ from the live boot by a millisecond or two. Like
+// the live marks, they count from the moment the kernel started.
+function reportFromEntry(entry) {
+    if (!entry) {
+        return null;
+    }
+    var segs = entrySegments(entry);
+    var beforeKernel = segs[0].ms + segs[1].ms;
+    var hasLogin = entry.loginMs !== null && entry.loginMs !== undefined;
+    var total = sumMs(segs);
+    return {
+        ok: true,
+        finished: true,
+        bootId: entry.id,
+        bootEpoch: entry.epoch || 0,
+        segments: segs,
+        loginMs: hasLogin ? entry.loginMs : null,
+        totalMs: total,
+        marks: {
+            initrd: null,
+            userspace: null,
+            login: hasLogin ? entry.loginMs - beforeKernel : null,
+            finish: total - beforeKernel
+        }
+    };
+}
+
 // Relative luminance of a Qt color's 0..1 channels; below 0.5 counts as dark.
 function isDark(r, g, b) {
     return (0.2126 * r + 0.7152 * g + 0.0722 * b) < 0.5;
@@ -283,6 +312,140 @@ function parseServices(text) {
         }
     }
     return { ok: true, units: units, chain: chain };
+}
+
+// Service timings are kept for the newest boots, so every boot the list can
+// open has its waterfall. The list shows five at most; keeping five here means
+// the saved details do not depend on the "Boots in the list" setting.
+var MAX_SERVICES_BOOTS = 5;
+
+// The part of parsed services the waterfall can ever draw: services, mounts,
+// swaps, sockets and automounts that took 1 ms or more, plus devices on the
+// critical chain. Returns { units: [{ name, startMs, endMs }], chain } or null.
+function compactServices(parsed) {
+    if (!parsed || !parsed.ok) {
+        return null;
+    }
+    var critical = {};
+    for (var c = 0; c < parsed.chain.length; c++) {
+        critical[parsed.chain[c]] = true;
+    }
+    var units = [];
+    for (var i = 0; i < parsed.units.length; i++) {
+        var u = parsed.units[i];
+        var isCritical = critical[u.name] === true;
+        var drawable = UNIT_TYPES.test(u.name) || (isCritical && CRITICAL_ONLY_TYPES.test(u.name));
+        if (!drawable || u.endMs - u.startMs < 1) {
+            continue;
+        }
+        units.push({ name: u.name, startMs: u.startMs, endMs: u.endMs });
+    }
+    return { units: units, chain: parsed.chain.slice() };
+}
+
+function isSavedNumber(value) {
+    return typeof value === "number" && isFinite(value) && value >= 0;
+}
+
+// One stored boot: { units: [{ name, startMs, endMs }], chain: [names] }.
+// Broken units and chain names are dropped; an entry with no usable unit or
+// the wrong shape is rejected as a whole.
+function cleanServiceEntry(entry) {
+    if (!entry || typeof entry !== "object" || !Array.isArray(entry.units)) {
+        return null;
+    }
+    var units = [];
+    for (var i = 0; i < entry.units.length; i++) {
+        var u = entry.units[i];
+        if (!u || typeof u.name !== "string" || !u.name
+            || !isSavedNumber(u.startMs) || !isSavedNumber(u.endMs) || u.endMs < u.startMs) {
+            continue;
+        }
+        units.push({ name: u.name, startMs: u.startMs, endMs: u.endMs });
+    }
+    if (units.length === 0) {
+        return null;
+    }
+    var chain = [];
+    if (Array.isArray(entry.chain)) {
+        for (var c = 0; c < entry.chain.length; c++) {
+            if (typeof entry.chain[c] === "string" && entry.chain[c]) {
+                chain.push(entry.chain[c]);
+            }
+        }
+    }
+    return { units: units, chain: chain };
+}
+
+// Saved service timings are one JSON object keyed by boot ID. Returns {} for
+// empty, missing or broken data.
+function parseServiceStore(text) {
+    if (!text) {
+        return {};
+    }
+    var raw;
+    try {
+        raw = JSON.parse(text);
+    } catch (e) {
+        return {};
+    }
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        return {};
+    }
+    var out = {};
+    for (var id in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, id) && id) {
+            var entry = cleanServiceEntry(raw[id]);
+            if (entry) {
+                out[id] = entry;
+            }
+        }
+    }
+    return out;
+}
+
+function serviceLimit(max) {
+    return Math.max(1, Math.min(max || MAX_SERVICES_BOOTS, MAX_SERVICES_BOOTS));
+}
+
+// Keeps the timings of the newest boots in list (newest first), up to the
+// limit, and drops boots that are no longer in that list.
+function pruneServiceStore(store, list, max) {
+    var out = {};
+    if (!store || !Array.isArray(list)) {
+        return out;
+    }
+    var limit = serviceLimit(max);
+    for (var i = 0; i < list.length && i < limit; i++) {
+        var id = list[i] && list[i].id;
+        if (!id || out[id] !== undefined || !Object.prototype.hasOwnProperty.call(store, id)) {
+            continue;
+        }
+        var entry = cleanServiceEntry(store[id]);
+        if (entry) {
+            out[id] = entry;
+        }
+    }
+    return out;
+}
+
+// Saves parsed timings for bootId and drops every boot outside the newest
+// limit entries of list (newest first). Unusable timings leave the store as it
+// was, apart from that pruning.
+function mergeServiceStore(store, list, bootId, parsed, max) {
+    var current = store && typeof store === "object" && !Array.isArray(store) ? store : {};
+    var compact = compactServices(parsed);
+    if (!bootId || !compact || compact.units.length === 0) {
+        return pruneServiceStore(current, list, max);
+    }
+    var copy = {};
+    for (var id in current) {
+        if (Object.prototype.hasOwnProperty.call(current, id)) {
+            copy[id] = current[id];
+        }
+    }
+    copy[bootId] = compact;
+    return pruneServiceStore(copy, list, max);
 }
 
 // "systemd-fsck@dev-disk-by\x2duuid-CDAD.service" -> "systemd-fsck@dev-disk-by-uuid-CDAD"

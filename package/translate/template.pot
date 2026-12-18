@@ -6,9 +6,9 @@
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: Boot Time 0.4.0\n"
+"Project-Id-Version: Boot Time 0.6.0\n"
 "Report-Msgid-Bugs-To: https://github.com/williamrjribeiro/plasma-boot-time/issues\n"
-"POT-Creation-Date: 2026-12-18 10:52+0000\n"
+"POT-Creation-Date: 2026-12-18 11:29+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -37,8 +37,13 @@ msgctxt "@title"
 msgid "Previous boot"
 msgstr ""
 
+#: contents/ui/BootDetail.qml contents/ui/ServiceWaterfall.qml
+msgctxt "@title"
+msgid "Service start times"
+msgstr ""
+
 #: contents/ui/BootDetail.qml
-msgid "Service start times are only available for the current boot: systemd forgets them when the computer restarts."
+msgid "Service start times were not saved for this boot."
 msgstr ""
 
 #: contents/ui/BootList.qml contents/ui/main.qml
@@ -120,7 +125,7 @@ msgid "Service Start Times"
 msgstr ""
 
 #: contents/ui/configGeneral.qml
-msgid "Shown in the details of the current boot."
+msgid "Shown in every boot's details. Service start times are saved for the last five boots."
 msgstr ""
 
 #: contents/ui/configGeneral.qml
@@ -237,11 +242,6 @@ msgstr ""
 
 #: contents/ui/main.qml
 msgid "Still starting up…"
-msgstr ""
-
-#: contents/ui/ServiceWaterfall.qml
-msgctxt "@title"
-msgid "Service start times"
 msgstr ""
 
 #: contents/ui/ServiceWaterfall.qml

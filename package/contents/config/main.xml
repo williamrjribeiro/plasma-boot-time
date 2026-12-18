@@ -34,5 +34,10 @@
     <entry name="history" type="String">
       <default></default>
     </entry>
+    <!-- Service start times saved for the newest boots, as JSON keyed by boot
+         ID. Written by the widget itself; at most the newest five are kept. -->
+    <entry name="serviceHistory" type="String">
+      <default></default>
+    </entry>
   </group>
 </kcfg>

@@ -20,12 +20,13 @@ PlasmoidItem {
   property bool failed: false
   property int retries: 0
   // Parsed per-service timings (BootTime.parseServices) of the running boot.
-  // Read lazily: only once the current boot's detail page asks for them and
-  // startup has finished. Kept until the widget restarts.
+  // Read once startup has finished (or taken from the saved copy after a
+  // shell restart), and saved for the newest five boots.
   property var services: null
   property bool servicesFailed: false
   property int servicesRetries: 0
   property bool servicesRequested: false
+  property bool servicesLoading: false
   // True while "Copy Boot Report" reads the system details and unit timings.
   property bool exporting: false
   // Order of the service chart: BootTime.SORT_DURATION or BootTime.SORT_DATE.
@@ -34,6 +35,8 @@ PlasmoidItem {
   // previous ones (as many as the settings ask for, five at most).
   readonly property var boots: BootTime.listBoots(BootTime.parseHistory(Plasmoid.configuration.history),
                                                   report, Plasmoid.configuration.historySize)
+  // Service timings saved for the newest boots, keyed by boot ID.
+  readonly property var savedServices: BootTime.parseServiceStore(Plasmoid.configuration.serviceHistory)
 
   // Chart colors follow the active Plasma theme: a separate validated set
   // for light and dark backgrounds. All text uses the theme's own colors.
@@ -89,7 +92,8 @@ PlasmoidItem {
   }
 
   function refreshServices() {
-    if (servicesRequested && report && report.finished && !services) {
+    if (servicesRequested && report && report.finished && !services && !servicesLoading) {
+      servicesLoading = true;
       executable.connectSource(BootTime.SERVICES_COMMAND);
     }
   }
@@ -103,7 +107,27 @@ PlasmoidItem {
       }
       return;
     }
+    servicesRetries = 0;
+    servicesFailed = false;
     services = next;
+    if (report && report.ok && report.bootId) {
+      saveServices(report.bootId, next);
+    }
+  }
+
+  // Saves the running boot's service timings, keeping the newest five boots.
+  function saveServices(bootId, parsed) {
+    if (!bootId || !parsed || !parsed.ok || !report || !report.ok || !report.finished) {
+      return;
+    }
+    const history = BootTime.parseHistory(Plasmoid.configuration.history);
+    const merged = BootTime.mergeHistory(history, BootTime.historyEntry(report), BootTime.MAX_HISTORY);
+    const stored = BootTime.parseServiceStore(Plasmoid.configuration.serviceHistory);
+    const next = BootTime.mergeServiceStore(stored, merged, bootId, parsed, BootTime.MAX_SERVICES_BOOTS);
+    const text = JSON.stringify(next);
+    if (text !== JSON.stringify(stored)) {
+      Plasmoid.configuration.serviceHistory = text;
+    }
   }
 
 
@@ -147,12 +171,30 @@ PlasmoidItem {
       retryTimer.start();
       return;
     }
-    refreshServices();
     if (next.bootId) {
       const saved = BootTime.parseHistory(Plasmoid.configuration.history);
       const merged = BootTime.mergeHistory(saved, BootTime.historyEntry(next), BootTime.MAX_HISTORY);
-      Plasmoid.configuration.history = JSON.stringify(merged);
+      if (JSON.stringify(merged) !== JSON.stringify(saved)) {
+        Plasmoid.configuration.history = JSON.stringify(merged);
+      }
+      const stored = BootTime.parseServiceStore(Plasmoid.configuration.serviceHistory);
+      const kept = BootTime.pruneServiceStore(stored, merged, BootTime.MAX_SERVICES_BOOTS);
+      if (JSON.stringify(kept) !== JSON.stringify(stored)) {
+        Plasmoid.configuration.serviceHistory = JSON.stringify(kept);
+      }
+      // A shell restart in the same boot finds its timings already saved.
+      if (!services && kept[next.bootId]) {
+        services = kept[next.bootId];
+        servicesFailed = false;
+        servicesRetries = 0;
+      }
     }
+    // Read and save the running boot's timings even if its details are never
+    // opened, so every boot in the list keeps its information.
+    if (!services) {
+      servicesRequested = true;
+    }
+    refreshServices();
   }
 
   Plasma5Support.DataSource {
@@ -162,6 +204,7 @@ PlasmoidItem {
     onNewData: (sourceName, data) => {
       disconnectSource(sourceName);
       if (sourceName === BootTime.SERVICES_COMMAND) {
+        root.servicesLoading = false;
         root.handleServicesOutput(data["exit code"], data["stdout"]);
       } else if (sourceName === BootTime.EXPORT_COMMAND) {
         root.handleExportOutput(data["stdout"]);

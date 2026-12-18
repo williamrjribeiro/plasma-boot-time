@@ -13,6 +13,9 @@ KCM.SimpleKCM {
   property alias cfg_serviceRange: serviceRange.currentIndex
   property alias cfg_serviceMinMs: serviceMinMs.value
   property string cfg_history
+  property string cfg_serviceHistory
+  readonly property bool hasSavedData: (cfg_history !== "" && cfg_history !== "[]")
+                                       || (cfg_serviceHistory !== "" && cfg_serviceHistory !== "{}")
 
   Kirigami.FormLayout {
     QQC2.SpinBox {
@@ -25,8 +28,11 @@ KCM.SimpleKCM {
     QQC2.Button {
       icon.name: "edit-clear-history"
       text: i18nc("@action:button", "Clear History")
-      enabled: cfg_history !== "" && cfg_history !== "[]"
-      onClicked: cfg_history = "[]"
+      enabled: hasSavedData
+      onClicked: {
+        cfg_history = "[]";
+        cfg_serviceHistory = "{}";
+      }
     }
 
     Kirigami.Separator {
@@ -36,7 +42,7 @@ KCM.SimpleKCM {
 
     QQC2.Label {
       Layout.fillWidth: true
-      text: i18n("Shown in the details of the current boot.")
+      text: i18n("Shown in every boot's details. Service start times are saved for the last five boots.")
       font: Kirigami.Theme.smallFont
       wrapMode: Text.WordWrap
     }

@@ -10,6 +10,8 @@ const source = readFileSync(new URL("../package/contents/code/boottime.js", impo
 const names = ["COMMAND", "STAGES", "PALETTE_LIGHT", "PALETTE_DARK", "parseKeyValues", "computeReport",
     "visibleSegments", "sumMs", "historyEntry", "parseHistory", "mergeHistory", "entrySegments", "loginSegments", "MAX_HISTORY", "isDark",
     "SERVICES_COMMAND", "parseServices", "buildWaterfall", "axisTicks", "unitLabel",
+    "compactServices", "parseServiceStore", "pruneServiceStore", "mergeServiceStore", "reportFromEntry",
+    "MAX_SERVICES_BOOTS",
     "slowestFirst", "entryLoginMs", "entryTotalMs", "SORT_DURATION", "SORT_DATE", "MAX_LIST", "listBoots",
     "REPORT_FORMAT", "INFO_COMMAND", "EXPORT_COMMAND", "parseReportInfo", "isoTime", "journalBootId", "csvField",
     "markdownTable", "wrapText", "buildReport"];
@@ -197,6 +199,111 @@ test("report marks use the kernel clock", () => {
 
 test("the services command only reads data", () => {
     assert.doesNotMatch(BT.SERVICES_COMMAND, /sudo|pkexec|\brm\b|>\s*\/(?!dev\/null)/);
+});
+
+// ---------------------------------------------------------------------------
+// Saved service timings: kept for the newest boots so their details still work
+
+const SAMPLE_BOOT = BT.computeReport(BT.parseKeyValues(SAMPLE));
+const SAMPLE_ENTRY = BT.historyEntry(SAMPLE_BOOT);
+const SAMPLE_SERVICES = BT.parseServices(SERVICES);
+const histEntry = (id, epoch) => ({ id, epoch, loginMs: 9000, ms: [1, 2, 3, 4, 5, 6] });
+
+test("saved services: compaction keeps exactly what the waterfall can draw", () => {
+    const compact = BT.compactServices(SAMPLE_SERVICES);
+    assert.equal(compact.units.length, 80, "services, mounts, swaps, sockets, automounts and critical devices");
+    assert.deepEqual(compact.chain, SAMPLE_SERVICES.chain);
+    assert.ok(compact.units.every((u) => !/\.(target|slice|scope)$/.test(u.name)));
+    assert.ok(compact.units.every((u) => !u.name.endsWith(".device") || compact.chain.includes(u.name)));
+    // The saved copy draws the same chart as the full output, for every setting.
+    for (const sortBy of [BT.SORT_DURATION, BT.SORT_DATE]) {
+        for (const [endMs, minMs] of [[SAMPLE_BOOT.marks.login, 150], [SAMPLE_BOOT.marks.login, 0],
+            [SAMPLE_BOOT.marks.finish, 150]]) {
+            assert.deepEqual(BT.buildWaterfall(compact, { endMs, minMs, sortBy }),
+                BT.buildWaterfall(SAMPLE_SERVICES, { endMs, minMs, sortBy }));
+        }
+    }
+    assert.equal(BT.compactServices({ ok: false, units: [], chain: [] }), null);
+    assert.equal(BT.compactServices(null), null);
+});
+
+test("saved services: a history entry rebuilds the chart clock and end marks", () => {
+    const derived = BT.reportFromEntry(SAMPLE_ENTRY);
+    assert.equal(derived.ok, true);
+    assert.equal(derived.finished, true);
+    assert.equal(derived.bootId, SAMPLE_ENTRY.id);
+    assert.equal(derived.totalMs, SAMPLE_BOOT.totalMs);
+    assert.equal(derived.loginMs, SAMPLE_BOOT.loginMs);
+    assert.equal(derived.marks.login, SAMPLE_BOOT.marks.login);
+    assert.equal(derived.marks.finish, SAMPLE_BOOT.marks.finish);
+    assert.deepEqual(derived.segments, SAMPLE_BOOT.segments);
+    const compact = BT.compactServices(SAMPLE_SERVICES);
+    for (const mark of ["login", "finish"]) {
+        assert.deepEqual(BT.buildWaterfall(compact, { endMs: derived.marks[mark], minMs: 150 }),
+            BT.buildWaterfall(SAMPLE_SERVICES, { endMs: SAMPLE_BOOT.marks[mark], minMs: 150 }));
+    }
+    // No display manager: the chart runs to startup finished and has no login mark.
+    const noLogin = BT.reportFromEntry({ ...SAMPLE_ENTRY, loginMs: null, ms: [3735, 958, 950, 1316, 6092, 0] });
+    assert.equal(noLogin.loginMs, null);
+    assert.equal(noLogin.marks.login, null);
+    assert.equal(noLogin.marks.finish, 950 + 1316 + 6092);
+    assert.equal(BT.reportFromEntry(null), null);
+});
+
+test("saved services: store parsing keeps good boots and drops broken ones", () => {
+    const compact = BT.compactServices(SAMPLE_SERVICES);
+    const key = SAMPLE_BOOT.bootId;
+    assert.deepEqual(BT.parseServiceStore(JSON.stringify({ [key]: compact })), { [key]: compact });
+    assert.deepEqual(BT.parseServiceStore(""), {});
+    assert.deepEqual(BT.parseServiceStore("{broken"), {});
+    assert.deepEqual(BT.parseServiceStore("[]"), {});
+    assert.deepEqual(BT.parseServiceStore("null"), {});
+    const parsed = BT.parseServiceStore(JSON.stringify({
+        good: compact,
+        noUnits: { chain: ["a.service"] },
+        wrongUnits: { units: "x", chain: [] },
+        empty: { units: [], chain: [] },
+        badUnits: {
+            units: [{ name: "a.service", startMs: "10", endMs: 20 }, { name: "", startMs: 1, endMs: 2 },
+                { name: "b.service", startMs: 5, endMs: 4 }, { name: "c.service", startMs: 1, endMs: 2 }],
+            chain: ["c.service", 7, ""]
+        }
+    }));
+    assert.deepEqual(Object.keys(parsed), ["good", "badUnits"]);
+    assert.deepEqual(parsed.badUnits, { units: [{ name: "c.service", startMs: 1, endMs: 2 }], chain: ["c.service"] });
+});
+
+test("saved services: kept only for the newest five boots", () => {
+    const unit = (n) => ({ ok: true, units: [{ name: `unit${n}.service`, startMs: 1000 + n, endMs: 1000 + n + 5 }],
+        chain: [`unit${n}.service`] });
+    let boots = [];
+    let store = {};
+    for (let n = 1; n <= 8; n++) {
+        boots = BT.mergeHistory(boots, histEntry(`b${n}`, n), 30);
+        store = BT.mergeServiceStore(store, boots, `b${n}`, unit(n));
+    }
+    assert.deepEqual(Object.keys(store), ["b8", "b7", "b6", "b5", "b4"]);
+    assert.equal(store.b8.units[0].name, "unit8.service");
+    assert.equal(store.b4.units[0].name, "unit4.service");
+    assert.equal(store.b3, undefined);
+    // Replacing one boot keeps its place in the store and does not change the input.
+    const replaced = BT.mergeServiceStore(store, boots, "b6", unit(60));
+    assert.deepEqual(Object.keys(replaced), ["b8", "b7", "b6", "b5", "b4"]);
+    assert.equal(replaced.b6.units[0].name, "unit60.service");
+    assert.equal(store.b6.units[0].name, "unit6.service");
+    // Only boots still in the stored history are kept; the rest are dropped.
+    assert.deepEqual(Object.keys(BT.pruneServiceStore(store, boots.slice(2))), ["b6", "b5", "b4"]);
+    assert.deepEqual(BT.pruneServiceStore(store, []), {});
+    assert.deepEqual(BT.mergeServiceStore({ old: unit(1) }, [histEntry("new", 10)], "old", unit(1)), {});
+    // Unusable timings never replace good saved ones.
+    assert.deepEqual(BT.mergeServiceStore(store, boots, "b8", { ok: false, units: [], chain: [] }), store);
+    assert.equal(BT.mergeServiceStore(store, boots, "b8", { ok: true, units: [], chain: [] }).b8.units[0].name,
+        "unit8.service");
+    // Never more than five, whatever the caller asks.
+    const full = Object.fromEntries(boots.map((e) => [e.id, unit(1)]));
+    assert.deepEqual(Object.keys(BT.pruneServiceStore(full, boots, 99)), ["b8", "b7", "b6", "b5", "b4"]);
+    assert.deepEqual(Object.keys(BT.mergeServiceStore(full, boots, "b8", unit(8), 99)), ["b8", "b7", "b6", "b5", "b4"]);
+    assert.equal(BT.MAX_SERVICES_BOOTS, 5);
 });
 
 test("stages sort slowest first, keeping their colors", () => {

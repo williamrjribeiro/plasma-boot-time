@@ -9,10 +9,10 @@ import org.kde.plasma.components as PlasmaComponents
 
 import "../code/boottime.js" as BootTime
 
-// The detail page of one boot: a back button, the boot at full size and,
-// for the running boot, when each service started. Service timings are read
-// only when this page opens for the running boot (systemd keeps them only
-// until the next restart, so older boots have none).
+// The detail page of one boot: a back button, the boot at full size and when
+// each service started. The running boot's timings are read once startup has
+// finished, whether or not this page is open; earlier boots use the copy the
+// widget saved for them.
 ColumnLayout {
   id: page
 
@@ -23,6 +23,12 @@ ColumnLayout {
 
   readonly property var entry: root.boots.find(e => e.id === bootId) || null
   readonly property bool isRunning: !!entry && !!root.report && entry.id === root.report.bootId
+  // Saved timings for an earlier boot, or null when none were recorded.
+  readonly property var stored: root.savedServices[page.bootId] || null
+  // The waterfall reads a report-shaped object and parsed services, whether
+  // they are the live ones or rebuilt from the saved boot.
+  readonly property var chartReport: page.isRunning ? root.report : BootTime.reportFromEntry(page.entry)
+  readonly property var chartServices: page.isRunning ? root.services : page.stored
 
   // The boot left the list (history cleared, for example): go back.
   onEntryChanged: if (!entry) Qt.callLater(page.back)
@@ -111,23 +117,36 @@ ColumnLayout {
         live: page.isRunning ? root.report : null
       }
 
-      // Created only for the running boot, once the page is open.
+      // Created only when this page opens: for the running boot while its
+      // timings load, and for earlier boots when a saved copy exists.
       Loader {
         Layout.fillWidth: true
-        active: page.isRunning
+        active: !!page.entry && (page.isRunning || !!page.stored)
         asynchronous: true
         sourceComponent: ServiceWaterfall {
-          report: root.report
-          services: root.services
+          report: page.chartReport
+          services: page.chartServices
         }
       }
 
-      PlasmaComponents.Label {
+      // Boots saved before the widget kept service timings have none.
+      ColumnLayout {
         Layout.fillWidth: true
-        visible: !!page.entry && !page.isRunning
-        text: i18n("Service start times are only available for the current boot: systemd forgets them when the computer restarts.")
-        wrapMode: Text.WordWrap
-        opacity: 0.8
+        visible: !!page.entry && !page.isRunning && !page.stored
+        spacing: Kirigami.Units.smallSpacing
+
+        Kirigami.Heading {
+          Layout.fillWidth: true
+          level: 5
+          text: i18nc("@title", "Service start times")
+          wrapMode: Text.WordWrap
+        }
+        PlasmaComponents.Label {
+          Layout.fillWidth: true
+          text: i18n("Service start times were not saved for this boot.")
+          wrapMode: Text.WordWrap
+          opacity: 0.8
+        }
       }
     }
   }

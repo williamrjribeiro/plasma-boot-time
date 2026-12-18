@@ -14,7 +14,8 @@ import "../code/boottime.js" as BootTime
 // Network tab of browser developer tools: one row per service (slowest
 // first, or in the order they started), its name on the left, its duration
 // on the right and a bar on a shared time axis in between. Bars that overlap
-// on the time axis ran in parallel. Shown on the running boot's detail page.
+// on the time axis ran in parallel. Shown on a boot's detail page, with the
+// live timings for the running boot or the saved ones for an earlier boot.
 // Services on the critical chain (the ones that held up the login screen)
 // are drawn in the accent color, the rest in gray.
 ColumnLayout {
