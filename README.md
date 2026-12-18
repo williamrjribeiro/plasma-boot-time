@@ -70,8 +70,30 @@ Most services are not on the critical path: they started alongside others and fi
 ## Requirements
 
 - KDE Plasma 6
-- systemd (to read the boot timestamps)
-- GRUB or systemd-boot to see the firmware and bootloader stages. With other bootloaders those two stages are hidden.
+- `systemd` 250 or newer as PID 1 (provides both `systemctl` and `systemd-analyze`; installed by default on Arch Linux and Garuda Linux: `sudo pacman -S systemd`)
+- UEFI firmware with GRUB or `systemd-boot` to see the Firmware and Bootloader stages. On Legacy BIOS, VMs or other bootloaders those two stages are hidden.
+
+## Troubleshooting & system setup
+
+- **`systemctl` or `systemd-analyze` not found:** Both tools come from the `systemd` package on Arch/Garuda (`sudo pacman -S systemd`). On some other distributions `systemd-analyze` is packaged separately. Click **Retry** (or press `F5`) once installed.
+- **Not booted with systemd:** The widget reads timestamps from systemd's manager (`[ -d /run/systemd/system ]`). Systems using non-systemd init (such as OpenRC or runit) or unbooted containers cannot provide these timings.
+- **Older `systemd` (< 250):** The service waterfall uses `systemd-analyze plot --json=short`, introduced in systemd 250. Check your version with `systemd-analyze --version`.
+- **Firmware and Bootloader stages are missing:** systemd reads firmware and bootloader timings from UEFI EFI variables populated by the bootloader (`systemd-boot` sets them automatically; GRUB requires UEFI mode and EFI boot-time support). Check what systemd sees with:
+  ```sh
+  systemctl show -p FirmwareTimestampMonotonic -p LoaderTimestampMonotonic
+  ```
+- **No "Login screen" marker or time:** The widget looks for `display-manager.service`. If you start Plasma from a TTY or use a custom login manager without that systemd alias, it falls back to total startup time. Check with `systemctl status display-manager.service`.
+- **Stuck on "Still starting up…" / "Bootup is not yet finished":** A unit is still activating or hung during boot, preventing `FinishTimestampMonotonic` from being set. Inspect pending or failed units with:
+  ```sh
+  systemctl list-jobs
+  systemctl --failed
+  ```
+- **No services shown in the waterfall:** Check **Hide services shorter than** in widget settings—if every non-critical service started faster than the threshold, lower it (or set it to `0 ms`). You can also test `systemd-analyze plot --json=short` directly in a terminal.
+- **Inspecting older boots with `journalctl -b <boot_id>`:** Boot IDs in **Copy Boot Report** match `journalctl --list-boots`. To keep logs across reboots on Arch/Garuda, ensure `/etc/systemd/journald.conf` (or a drop-in under `/etc/systemd/journald.conf.d/`) has `Storage=persistent` (or that `/var/log/journal` exists):
+  ```sh
+  sudo mkdir -p /var/log/journal
+  sudo systemctl restart systemd-journald
+  ```
 
 ## Install
 

@@ -14,11 +14,14 @@
 // backwards from the moment the kernel started (systemd's convention).
 // Top-level exports use `var` for `.pragma library` compatibility across Qt 6.x.
 var COMMAND =
-    "systemctl show -p FirmwareTimestampMonotonic -p LoaderTimestampMonotonic"
-    + " -p InitRDTimestampMonotonic -p UserspaceTimestampMonotonic -p FinishTimestampMonotonic;"
+    "if ! command -v systemctl >/dev/null 2>&1; then printf 'DiagError=no-systemctl\\n'; exit 0; fi;"
+    + " if [ ! -d /run/systemd/system ]; then printf 'DiagError=not-systemd\\n'; exit 0; fi;"
+    + " systemctl show -p FirmwareTimestampMonotonic -p LoaderTimestampMonotonic"
+    + " -p InitRDTimestampMonotonic -p UserspaceTimestampMonotonic -p FinishTimestampMonotonic"
+    + " || { printf 'DiagError=systemctl-failed\\n'; exit 1; };"
     + " systemctl show display-manager.service -p Id -p ActiveEnterTimestampMonotonic 2>/dev/null | sed 's/^/DM/';"
-    + " printf 'BootId=%s\\n' \"$(cat /proc/sys/kernel/random/boot_id)\";"
-    + " awk '/^btime/ {print \"BootEpoch=\" $2}' /proc/stat";
+    + " printf 'BootId=%s\\n' \"$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)\";"
+    + " awk '/^btime/ {print \"BootEpoch=\" $2}' /proc/stat 2>/dev/null";
 
 // "systemd-analyze plot --json=short" lists every unit with the moment it
 // started activating and the moment it became active (microseconds since the
@@ -26,7 +29,13 @@ var COMMAND =
 // one after another, held up the login screen (or the default target when
 // there is no display manager). Both are read-only and need no root.
 var SERVICES_COMMAND =
-    "systemd-analyze plot --json=short --no-legend || exit 1; echo;"
+    "if ! command -v systemd-analyze >/dev/null 2>&1; then printf 'DiagError=no-systemd-analyze\\n'; exit 0; fi;"
+    + " out=$(systemd-analyze plot --json=short --no-legend 2>&1); rc=$?;"
+    + " if [ \"$rc\" -ne 0 ]; then case \"$out\" in"
+    + " *'not yet finished'*) printf 'DiagError=boot-not-finished\\n'; exit 1 ;;"
+    + " *'unrecognized option'*|*'invalid option'*|*'unknown option'*) printf 'DiagError=old-systemd\\n'; exit 0 ;;"
+    + " *) printf 'DiagError=analyze-failed\\n'; exit 1 ;; esac; fi;"
+    + " printf '%s\\n\\n' \"$out\";"
     + " if systemctl -q is-active display-manager.service;"
     + " then systemd-analyze critical-chain --no-pager display-manager.service;"
     + " else systemd-analyze critical-chain --no-pager; fi 2>/dev/null";
@@ -207,9 +216,13 @@ function slowestFirst(parts) {
 //   loginMs    - power-on to login screen, or null without a display manager
 //   totalMs    - power-on to "startup finished", or null while still starting
 function computeReport(kv) {
+    if (kv && kv.DiagError) {
+        const retryable = kv.DiagError !== "no-systemctl" && kv.DiagError !== "not-systemd";
+        return { ok: false, error: kv.DiagError, retryable: retryable };
+    }
     const userspace = toNumber(kv.UserspaceTimestampMonotonic);
     if (!userspace) {
-        return { ok: false, error: "no-data" };
+        return { ok: false, error: "no-data", retryable: true };
     }
     const firmwareTs = toNumber(kv.FirmwareTimestampMonotonic);
     const loaderTs = toNumber(kv.LoaderTimestampMonotonic);
@@ -327,8 +340,9 @@ function mergeHistory(list, entry, max) {
 // Saved history merged with the running boot (if available), newest first.
 function bootsWithLive(history, report) {
     const list = (history || []).slice();
-    if (report && report.ok && report.bootId) {
-        return mergeHistory(list, historyEntry(report), list.length + 1);
+    if (report && report.ok) {
+        const entry = report.bootId ? historyEntry(report) : objectSet(historyEntry(report), "id", "current");
+        return mergeHistory(list, entry, list.length + 1);
     }
     return list.sort(byNewestFirst);
 }
@@ -449,15 +463,21 @@ function parseCriticalChain(lines) {
     }, []);
 }
 
-// Returns { ok, units: [{ name, startMs, endMs }], chain: [unit names] }.
+// Returns { ok, error, retryable, units: [{ name, startMs, endMs }], chain: [unit names] }.
 function parseServices(text) {
-    const lines = String(text || "").split("\n");
+    const raw = String(text || "");
+    const lines = raw.split("\n");
     const section = parsePlotSection(lines);
     if (!Array.isArray(section.list)) {
-        return { ok: false, units: [], chain: [] };
+        const kv = parseKeyValues(raw);
+        const error = kv.DiagError || (/not yet finished/i.test(raw) ? "boot-not-finished" : "no-data");
+        const retryable = error !== "no-systemd-analyze" && error !== "old-systemd";
+        return { ok: false, error: error, retryable: retryable, units: [], chain: [] };
     }
     return {
         ok: true,
+        error: null,
+        retryable: false,
         units: parsePlotUnits(section.list),
         chain: parseCriticalChain(section.chainLines)
     };

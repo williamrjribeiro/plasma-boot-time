@@ -23,10 +23,12 @@ ColumnLayout {
   property var boots: []
   property var liveReport: null
   property bool failed: false
+  property string errorCode: ""
   property var stageColors: []
   property var format: null
   // Emitted with the boot ID of the chosen boot and the Qt.FocusReason used.
   signal opened(string bootId, int focusReason)
+  signal retryRequested()
 
   readonly property var latest: list.boots.length > 0 ? list.boots[0] : null
   readonly property var older: list.boots.slice(1)
@@ -109,13 +111,21 @@ ColumnLayout {
 
   spacing: Kirigami.Units.smallSpacing
 
+  Kirigami.Action {
+    id: retryAction
+    icon.name: "view-refresh"
+    text: i18nc("@action:button", "Retry")
+    onTriggered: list.retryRequested()
+  }
+
   PlasmaExtras.PlaceholderMessage {
     Layout.fillWidth: true
     Layout.margins: Kirigami.Units.largeSpacing
     visible: !list.latest
     iconName: list.failed ? "dialog-warning" : "chronometer"
     text: list.failed ? i18n("Boot times are not available") : i18n("Reading boot times…")
-    explanation: list.failed ? i18n("systemd did not report any boot timestamps.") : ""
+    explanation: list.failed && list.format ? list.format.bootErrorExplanation(list.errorCode) : ""
+    helpfulAction: list.failed ? retryAction : null
   }
 
   // The newest boot, at full size for emphasis.

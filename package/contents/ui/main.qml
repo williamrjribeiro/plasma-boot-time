@@ -22,12 +22,14 @@ PlasmoidItem {
   // Latest report from BootTime.computeReport(), or null before the first read.
   property var report: null
   property bool failed: false
+  property string bootError: ""
   property int retries: 0
   // Parsed per-service timings (BootTime.parseServices) of the running boot.
   // Read once startup has finished (or taken from the saved copy after a
   // shell restart), and saved for the newest five boots.
   property var services: null
   property bool servicesFailed: false
+  property string servicesError: ""
   property int servicesRetries: 0
   property bool servicesRequested: false
   property bool servicesLoading: false
@@ -94,6 +96,35 @@ PlasmoidItem {
       }
       return seconds(ms);
     }
+
+    function bootErrorExplanation(code) {
+      if (code === "no-systemctl") {
+        return i18n("systemctl was not found. Install systemd (for example: sudo pacman -S systemd) and restart your system.");
+      }
+      if (code === "not-systemd") {
+        return i18n("This system was not booted with systemd as init (PID 1). Boot Time requires systemd to read boot timestamps.");
+      }
+      if (code === "systemctl-failed") {
+        return i18n("systemctl could not query systemd. Check that the system D-Bus is running, or test “systemctl show -p UserspaceTimestampMonotonic” in a terminal.");
+      }
+      return i18n("systemd did not report any boot timestamps. Check “systemctl status” in a terminal if this persists.");
+    }
+
+    function servicesErrorExplanation(code) {
+      if (code === "no-systemd-analyze") {
+        return i18n("systemd-analyze was not found. Install systemd (for example: sudo pacman -S systemd) or your distribution’s systemd-analyze package.");
+      }
+      if (code === "old-systemd") {
+        return i18n("systemd 250 or newer is required for JSON service timings. Check your version with “systemd-analyze --version”.");
+      }
+      if (code === "boot-not-finished") {
+        return i18n("systemd reports that startup has not finished yet. Run “systemctl list-jobs” in a terminal to see if a unit is still waiting.");
+      }
+      if (code === "analyze-failed") {
+        return i18n("systemd-analyze plot failed. Run “systemd-analyze plot --json=short” in a terminal to inspect the error.");
+      }
+      return i18n("Service timings are not available.");
+    }
   }
 
   // Thin persistence actions: write configuration only when serialized data changed.
@@ -115,10 +146,35 @@ PlasmoidItem {
     executable.connectSource(BootTime.COMMAND);
   }
 
+  function retryBoot() {
+    retryTimer.stop();
+    retries = 0;
+    failed = false;
+    bootError = "";
+    refresh();
+  }
+
   // Called when the current boot's detail page opens.
   function requestServices() {
     servicesRequested = true;
     refreshServices();
+  }
+
+  function retryServices() {
+    servicesRetryTimer.stop();
+    servicesRetries = 0;
+    servicesFailed = false;
+    servicesError = "";
+    servicesLoading = false;
+    servicesRequested = true;
+    refreshServices();
+  }
+
+  function refreshAll() {
+    retryBoot();
+    if (report && report.finished && !services) {
+      retryServices();
+    }
   }
 
   function refreshServices() {
@@ -132,13 +188,15 @@ PlasmoidItem {
     const next = BootTime.parseServices(stdout);
     servicesFailed = exitCode !== 0 || !next.ok;
     if (servicesFailed) {
-      if (servicesRetries++ < maxServiceRetries) {
+      servicesError = next.error || "analyze-failed";
+      if (next.retryable && servicesRetries++ < maxServiceRetries) {
         servicesRetryTimer.start();
       }
       return;
     }
     servicesRetries = 0;
     servicesFailed = false;
+    servicesError = "";
     services = next;
     const currentServices = savedServices;
     persistServiceStore(BootTime.recordBootServices(savedHistory, currentServices, report, next), currentServices);
@@ -173,13 +231,15 @@ PlasmoidItem {
     const next = BootTime.computeReport(BootTime.parseKeyValues(stdout));
     failed = exitCode !== 0 || !next.ok;
     if (failed) {
-      // systemd may not answer yet right after login; try a few more times.
-      if (retries++ < maxBootRetries) {
+      bootError = next.error || "systemctl-failed";
+      // systemd may not answer yet right after login; retry transient errors only.
+      if (next.retryable && retries++ < maxBootRetries) {
         retryTimer.start();
       }
       return;
     }
     retries = 0;
+    bootError = "";
     report = next;
     if (!next.finished) {
       retryTimer.start();
@@ -290,8 +350,10 @@ PlasmoidItem {
     boots: root.boots
     report: root.report
     failed: root.failed
+    bootError: root.bootError
     services: root.services
     servicesFailed: root.servicesFailed
+    servicesError: root.servicesError
     savedServices: root.savedServices
     sortBy: root.sortBy
     serviceMinMs: root.serviceMinMs
@@ -301,7 +363,8 @@ PlasmoidItem {
     exporting: root.exporting
     format: formatter
     onServicesRequested: root.requestServices()
+    onServicesRetryRequested: root.retryServices()
     onCopyReportRequested: root.copyReport()
-    onRefreshRequested: root.refresh()
+    onRefreshRequested: root.refreshAll()
   }
 }

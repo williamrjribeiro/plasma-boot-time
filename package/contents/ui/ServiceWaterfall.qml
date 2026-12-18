@@ -30,6 +30,8 @@ ColumnLayout {
   property var report: null
   property var services: null
   property bool failed: false
+  property string errorCode: ""
+  property bool canRetry: false
   property int sortBy: 0
   property int minMs: 0
   property var stageColors: []
@@ -39,6 +41,7 @@ ColumnLayout {
   // scroll view can keep it in view, or when pressing Up/Down at the chart edges.
   signal rowFocused(Item item)
   signal scrollBoundaryReached(real delta)
+  signal retryRequested()
 
   // One row per boot stage before the login screen, in boot order, above the
   // service rows. After login screen is shown by the service bars instead.
@@ -144,12 +147,23 @@ ColumnLayout {
   PlasmaComponents.Label {
     Layout.fillWidth: true
     visible: !chart.loaded
-    text: chart.report && !chart.report.finished ? i18n("Service start times appear once startup has finished.")
-      : chart.failed || chart.services ? i18n("Service timings are not available.")
+    text: chart.report && !chart.report.finished
+      ? i18n("Service start times appear once startup has finished. If this persists, run “systemctl list-jobs” to check for waiting units.")
+      : chart.failed && chart.format ? chart.format.servicesErrorExplanation(chart.errorCode)
+      : chart.services ? i18n("Service timings are not available.")
       : i18n("Reading service timings…")
     font.pointSize: Kirigami.Theme.smallFont.pointSize
     opacity: 0.8
     wrapMode: Text.WordWrap
+  }
+
+  PlasmaComponents.Button {
+    visible: !chart.loaded && chart.failed && chart.canRetry
+    icon.name: "view-refresh"
+    text: i18nc("@action:button", "Retry")
+    onClicked: chart.retryRequested()
+    Keys.onReturnPressed: event => { chart.retryRequested(); event.accepted = true; }
+    Keys.onEnterPressed: event => { chart.retryRequested(); event.accepted = true; }
   }
 
   // Column headers, with the time axis over the bars.
@@ -548,15 +562,27 @@ ColumnLayout {
       opacity: 0.8
     }
     Repeater {
-      model: chart.axis.unitStages
+      model: chart.loaded ? chart.axis.unitStages : []
 
       PlasmaComponents.Label {
         required property string modelData
         text: chart.format ? chart.format.stageNames[modelData] : ""
-        color: BootTime.stageColor(chart.stageTextColors, modelData)
+        color: BootTime.stageColor(chart.stageTextColors, modelData) || Kirigami.Theme.textColor
         font.pointSize: Kirigami.Theme.smallFont.pointSize
       }
     }
+  }
+
+  PlasmaComponents.Label {
+    Layout.fillWidth: true
+    visible: chart.loaded && chart.rows.length === 0
+    text: chart.format && chart.minMs > 0 && chart.services && chart.services.units && chart.services.units.length > 0
+      ? i18n("All services finished in under %1. Lower the threshold in widget settings to show them.",
+             chart.format.duration(chart.minMs))
+      : i18n("No service timings were recorded for this boot.")
+    font.pointSize: Kirigami.Theme.smallFont.pointSize
+    wrapMode: Text.WordWrap
+    opacity: 0.8
   }
 
   PlasmaComponents.Label {

@@ -27,6 +27,7 @@ ColumnLayout {
   property var liveServices: null
   property var savedServices: ({})
   property bool servicesFailed: false
+  property string servicesError: ""
   property int sortBy: 0
   property int serviceMinMs: 0
   property var stageColors: []
@@ -34,6 +35,7 @@ ColumnLayout {
   property var format: null
   signal back()
   signal servicesRequested()
+  signal servicesRetryRequested()
 
   readonly property var entry: page.boots.find(e => e.id === page.bootId) || null
   readonly property bool isRunning: !!entry && !!page.liveReport && entry.id === page.liveReport.bootId
@@ -196,6 +198,8 @@ ColumnLayout {
           report: page.chartReport
           services: page.chartServices
           failed: page.isRunning && page.servicesFailed
+          errorCode: page.isRunning ? page.servicesError : ""
+          canRetry: page.isRunning
           sortBy: page.sortBy
           minMs: page.serviceMinMs
           stageColors: page.stageColors
@@ -203,6 +207,7 @@ ColumnLayout {
           format: page.format
           onRowFocused: item => page.ensureItemVisible(item)
           onScrollBoundaryReached: delta => page.scrollBy(delta)
+          onRetryRequested: page.servicesRetryRequested()
         }
       }
 

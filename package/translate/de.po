@@ -5,9 +5,9 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Boot Time 0.9.4\n"
+"Project-Id-Version: Boot Time 0.9.5\n"
 "Report-Msgid-Bugs-To: https://github.com/williamrjribeiro/plasma-boot-time/issues\n"
-"POT-Creation-Date: 2026-12-18 12:53+0000\n"
+"POT-Creation-Date: 2026-12-18 20:02+0000\n"
 "PO-Revision-Date: 2026-12-17 14:00+0000\n"
 "Last-Translator: Boot Time contributors\n"
 "Language-Team: German\n"
@@ -46,6 +46,11 @@ msgstr "Start der Dienste"
 msgid "Service start times were not saved for this boot."
 msgstr "Die Startzeiten der Dienste wurden für diesen Systemstart nicht gespeichert."
 
+#: contents/ui/BootList.qml contents/ui/ServiceWaterfall.qml
+msgctxt "@action:button"
+msgid "Retry"
+msgstr ""
+
 #: contents/ui/BootList.qml contents/ui/main.qml
 msgid "Boot times are not available"
 msgstr "Startzeiten sind nicht verfügbar"
@@ -53,10 +58,6 @@ msgstr "Startzeiten sind nicht verfügbar"
 #: contents/ui/BootList.qml contents/ui/main.qml
 msgid "Reading boot times…"
 msgstr "Startzeiten werden gelesen …"
-
-#: contents/ui/BootList.qml
-msgid "systemd did not report any boot timestamps."
-msgstr "systemd hat keine Startzeitstempel gemeldet."
 
 #: contents/ui/BootList.qml
 msgctxt "@info accessible"
@@ -203,6 +204,42 @@ msgid "%1 ms"
 msgstr "%1 ms"
 
 #: contents/ui/main.qml
+msgid "systemctl was not found. Install systemd (for example: sudo pacman -S systemd) and restart your system."
+msgstr ""
+
+#: contents/ui/main.qml
+msgid "This system was not booted with systemd as init (PID 1). Boot Time requires systemd to read boot timestamps."
+msgstr ""
+
+#: contents/ui/main.qml
+msgid "systemctl could not query systemd. Check that the system D-Bus is running, or test “systemctl show -p UserspaceTimestampMonotonic” in a terminal."
+msgstr ""
+
+#: contents/ui/main.qml
+msgid "systemd did not report any boot timestamps. Check “systemctl status” in a terminal if this persists."
+msgstr ""
+
+#: contents/ui/main.qml
+msgid "systemd-analyze was not found. Install systemd (for example: sudo pacman -S systemd) or your distribution’s systemd-analyze package."
+msgstr ""
+
+#: contents/ui/main.qml
+msgid "systemd 250 or newer is required for JSON service timings. Check your version with “systemd-analyze --version”."
+msgstr ""
+
+#: contents/ui/main.qml
+msgid "systemd reports that startup has not finished yet. Run “systemctl list-jobs” in a terminal to see if a unit is still waiting."
+msgstr ""
+
+#: contents/ui/main.qml
+msgid "systemd-analyze plot failed. Run “systemd-analyze plot --json=short” in a terminal to inspect the error."
+msgstr ""
+
+#: contents/ui/main.qml contents/ui/ServiceWaterfall.qml
+msgid "Service timings are not available."
+msgstr "Die Dienst-Zeiten sind nicht verfügbar."
+
+#: contents/ui/main.qml
 msgctxt "@title widget name"
 msgid "Boot Time"
 msgstr "Startzeit"
@@ -230,12 +267,8 @@ msgid "Still starting up…"
 msgstr "Startet noch …"
 
 #: contents/ui/ServiceWaterfall.qml
-msgid "Service start times appear once startup has finished."
-msgstr "Der Start der Dienste erscheint, sobald der Systemstart abgeschlossen ist."
-
-#: contents/ui/ServiceWaterfall.qml
-msgid "Service timings are not available."
-msgstr "Die Dienst-Zeiten sind nicht verfügbar."
+msgid "Service start times appear once startup has finished. If this persists, run “systemctl list-jobs” to check for waiting units."
+msgstr ""
 
 #: contents/ui/ServiceWaterfall.qml
 msgid "Reading service timings…"
@@ -317,5 +350,19 @@ msgid "Service names are colored by boot stage:"
 msgstr "Die Namen der Dienste sind nach der Startphase eingefärbt:"
 
 #: contents/ui/ServiceWaterfall.qml
+msgid "All services finished in under %1. Lower the threshold in widget settings to show them."
+msgstr ""
+
+#: contents/ui/ServiceWaterfall.qml
+msgid "No service timings were recorded for this boot."
+msgstr ""
+
+#: contents/ui/ServiceWaterfall.qml
 msgid "Services shorter than %1 are hidden unless they are on the critical path."
 msgstr "Dienste unter %1 werden ausgeblendet, außer sie sind auf dem kritischen Pfad."
+
+#~ msgid "systemd did not report any boot timestamps."
+#~ msgstr "systemd hat keine Startzeitstempel gemeldet."
+
+#~ msgid "Service start times appear once startup has finished."
+#~ msgstr "Der Start der Dienste erscheint, sobald der Systemstart abgeschlossen ist."

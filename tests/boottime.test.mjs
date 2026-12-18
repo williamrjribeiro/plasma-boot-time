@@ -689,3 +689,53 @@ test("waterfall axis and fraction: domain bounds and clamped ratios", () => {
     assert.equal(BT.axisFraction(1500, 0, 1000), 1);
     assert.equal(BT.axisFraction(0, 0, 0), 0);
 });
+
+test("diagnostics: classifies missing tools, non-systemd init and transient errors", () => {
+    const noSystemctl = BT.computeReport(BT.parseKeyValues("DiagError=no-systemctl\n"));
+    assert.equal(noSystemctl.ok, false);
+    assert.equal(noSystemctl.error, "no-systemctl");
+    assert.equal(noSystemctl.retryable, false);
+
+    const notSystemd = BT.computeReport(BT.parseKeyValues("DiagError=not-systemd\n"));
+    assert.equal(notSystemd.ok, false);
+    assert.equal(notSystemd.error, "not-systemd");
+    assert.equal(notSystemd.retryable, false);
+
+    const ctlFailed = BT.computeReport(BT.parseKeyValues("DiagError=systemctl-failed\n"));
+    assert.equal(ctlFailed.ok, false);
+    assert.equal(ctlFailed.error, "systemctl-failed");
+    assert.equal(ctlFailed.retryable, true);
+
+    const noData = BT.computeReport(BT.parseKeyValues(""));
+    assert.equal(noData.error, "no-data");
+    assert.equal(noData.retryable, true);
+
+    // Service diagnostics distinguish missing/old tools from transient startup errors.
+    const noAnalyze = BT.parseServices("DiagError=no-systemd-analyze\n");
+    assert.equal(noAnalyze.ok, false);
+    assert.equal(noAnalyze.error, "no-systemd-analyze");
+    assert.equal(noAnalyze.retryable, false);
+
+    const oldSystemd = BT.parseServices("DiagError=old-systemd\n");
+    assert.equal(oldSystemd.ok, false);
+    assert.equal(oldSystemd.error, "old-systemd");
+    assert.equal(oldSystemd.retryable, false);
+
+    const notFinished = BT.parseServices("Bootup is not yet finished");
+    assert.equal(notFinished.ok, false);
+    assert.equal(notFinished.error, "boot-not-finished");
+    assert.equal(notFinished.retryable, true);
+
+    const analyzeFailed = BT.parseServices("DiagError=analyze-failed\n");
+    assert.equal(analyzeFailed.ok, false);
+    assert.equal(analyzeFailed.error, "analyze-failed");
+    assert.equal(analyzeFailed.retryable, true);
+
+    // Missing BootId still shows the running boot in the list without saving it.
+    const noBootId = BT.computeReport(BT.parseKeyValues(SAMPLE.replace(/^BootId=.*$/m, "")));
+    assert.equal(noBootId.ok, true);
+    assert.equal(noBootId.bootId, "");
+    const listed = BT.bootsWithLive([], noBootId);
+    assert.equal(listed.length, 1);
+    assert.equal(listed[0].id, "current");
+});

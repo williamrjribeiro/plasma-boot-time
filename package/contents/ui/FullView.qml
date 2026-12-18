@@ -19,8 +19,10 @@ PlasmaComponents.StackView {
   property var boots: []
   property var report: null
   property bool failed: false
+  property string bootError: ""
   property var services: null
   property bool servicesFailed: false
+  property string servicesError: ""
   property var savedServices: ({})
   property int sortBy: 0
   property int serviceMinMs: 0
@@ -30,6 +32,7 @@ PlasmaComponents.StackView {
   property bool exporting: false
   property var format: null
   signal servicesRequested()
+  signal servicesRetryRequested()
   signal copyReportRequested()
   signal refreshRequested()
 
@@ -37,8 +40,10 @@ PlasmaComponents.StackView {
     boots: stack.boots
     liveReport: stack.report
     failed: stack.failed
+    errorCode: stack.bootError
     stageColors: stack.stageColors
     format: stack.format
+    onRetryRequested: stack.refreshRequested()
     onOpened: (bootId, focusReason) => stack.push(detailPage, {
       bootId: bootId,
       enterFocusReason: focusReason
@@ -113,12 +118,14 @@ PlasmaComponents.StackView {
       liveServices: stack.services
       savedServices: stack.savedServices
       servicesFailed: stack.servicesFailed
+      servicesError: stack.servicesError
       sortBy: stack.sortBy
       serviceMinMs: stack.serviceMinMs
       stageColors: stack.stageColors
       stageTextColors: stack.stageTextColors
       format: stack.format
       onServicesRequested: stack.servicesRequested()
+      onServicesRetryRequested: stack.servicesRetryRequested()
       onBack: {
         if (stack.depth > 1 && !stack.busy) {
           stack.pop();
