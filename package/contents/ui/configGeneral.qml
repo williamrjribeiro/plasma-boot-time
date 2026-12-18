@@ -21,6 +21,8 @@ KCM.SimpleKCM {
   Kirigami.FormLayout {
     QQC2.SpinBox {
       id: historySize
+      focus: true
+      editable: true
       Kirigami.FormData.label: i18nc("@label:spinbox", "Boots in the list:")
       from: 1
       to: 5
@@ -33,6 +35,8 @@ KCM.SimpleKCM {
       onClicked: {
         page.cfg_history = "[]";
         page.cfg_serviceHistory = "{}";
+        // Button disables right after clearing; keep keyboard focus in the form.
+        historySize.forceActiveFocus(Qt.TabFocusReason);
       }
     }
 
@@ -60,12 +64,35 @@ KCM.SimpleKCM {
 
     QQC2.SpinBox {
       id: serviceMinMs
+      editable: true
       Kirigami.FormData.label: i18nc("@label:spinbox", "Hide services shorter than:")
       from: 0
       to: 2000
       stepSize: 10
-      textFromValue: (value, locale) => i18nc("@item:valuesuffix milliseconds", "%1 ms", value)
-      valueFromText: (text, locale) => parseInt(text) || 0
+      // Accept digits with an optional localized unit suffix so keyboard editing
+      // updates the value immediately under org.kde.desktop's SpinBox style.
+      validator: RegularExpressionValidator {
+        regularExpression: /^\s*\d*(\s*[^\d\s]+)?\s*$/
+      }
+      textFromValue: (value, locale) => i18nc("@item:valuesuffix milliseconds", "%1 ms",
+                                              Number(value).toLocaleString(locale, "f", 0))
+      valueFromText: (text, locale) => {
+        const digits = String(text).replace(/[^\d]/g, "");
+        return digits.length > 0 ? parseInt(digits, 10) : 0;
+      }
+
+      // PageUp/PageDown jump in 100 ms steps across the 0..2000 ms range.
+      Keys.onPressed: event => {
+        if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
+          const step = event.key === Qt.Key_PageUp ? 100 : -100;
+          const next = Math.max(serviceMinMs.from, Math.min(serviceMinMs.to, serviceMinMs.value + step));
+          if (next !== serviceMinMs.value) {
+            serviceMinMs.value = next;
+            serviceMinMs.valueModified();
+          }
+          event.accepted = true;
+        }
+      }
     }
 
     QQC2.Label {

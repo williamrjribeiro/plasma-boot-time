@@ -27,8 +27,11 @@ PlasmaComponents.StackView {
   property var stageColors: []
   property var stageTextColors: []
   property bool expanded: false
+  property bool exporting: false
   property var format: null
   signal servicesRequested()
+  signal copyReportRequested()
+  signal refreshRequested()
 
   readonly property BootList listPage: BootList {
     boots: stack.boots
@@ -36,7 +39,10 @@ PlasmaComponents.StackView {
     failed: stack.failed
     stageColors: stack.stageColors
     format: stack.format
-    onOpened: bootId => stack.push(detailPage, { bootId: bootId })
+    onOpened: (bootId, focusReason) => stack.push(detailPage, {
+      bootId: bootId,
+      enterFocusReason: focusReason
+    })
   }
   // Slide distance and direction: detail pages come in from the right, or
   // from the left in right-to-left languages.
@@ -54,13 +60,31 @@ PlasmaComponents.StackView {
   Layout.minimumHeight: listPage.implicitHeight
   Layout.preferredHeight: Math.max(listPage.implicitHeight, Kirigami.Units.gridUnit * 26)
 
+  focus: true
   clip: true
   initialItem: listPage
 
-  // A panel popup opens on the list again next time.
+  Component.onCompleted: listPage.focusCurrent(Qt.OtherFocusReason)
+
+  // Standard Qt/KDE shortcuts for the widget view (no text fields to conflict with).
+  Shortcut {
+    sequences: [StandardKey.Copy]
+    enabled: stack.visible && stack.report !== null && !stack.exporting
+    onActivated: stack.copyReportRequested()
+  }
+
+  Shortcut {
+    sequences: [StandardKey.Refresh]
+    enabled: stack.visible
+    onActivated: stack.refreshRequested()
+  }
+
+  // A panel popup opens on the list again next time, ready for keyboard input.
   onExpandedChanged: {
     if (!expanded && stack.depth > 1) {
       stack.pop(null, QQC2.StackView.Immediate);
+    } else if (expanded && stack.depth === 1) {
+      listPage.focusCurrent(Qt.TabFocusReason);
     }
   }
 

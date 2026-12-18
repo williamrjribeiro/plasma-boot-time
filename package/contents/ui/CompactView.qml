@@ -8,7 +8,8 @@ import org.kde.plasma.components as PlasmaComponents
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
 
-// Panel view: icon plus the login-screen time. Clicking opens the full chart.
+// Panel view: icon plus the login-screen time. Clicking or pressing Space/Enter
+// opens the full chart.
 MouseArea {
   id: compact
 
@@ -32,12 +33,26 @@ MouseArea {
   Layout.minimumWidth: vertical ? Kirigami.Units.iconSizes.small : layout.implicitWidth
   Layout.preferredWidth: Layout.minimumWidth
 
+  activeFocusOnTab: true
   hoverEnabled: true
   onClicked: compact.toggled()
+  Keys.onSpacePressed: event => { compact.toggled(); event.accepted = true; }
+  Keys.onReturnPressed: event => { compact.toggled(); event.accepted = true; }
+  Keys.onEnterPressed: event => { compact.toggled(); event.accepted = true; }
 
   Accessible.role: Accessible.Button
   Accessible.name: compact.accessibleName
   Accessible.description: compact.accessibleDescription
+  Accessible.onPressAction: compact.toggled()
+
+  Rectangle {
+    anchors.fill: parent
+    visible: compact.activeFocus
+    radius: Kirigami.Units.cornerRadius
+    color: "transparent"
+    border.width: 1
+    border.color: Kirigami.Theme.focusColor
+  }
 
   RowLayout {
     id: layout
@@ -48,7 +63,7 @@ MouseArea {
       Layout.fillHeight: true
       Layout.preferredWidth: height
       source: Plasmoid.icon
-      active: compact.containsMouse
+      active: compact.containsMouse || compact.activeFocus
     }
     PlasmaComponents.Label {
       visible: !compact.vertical

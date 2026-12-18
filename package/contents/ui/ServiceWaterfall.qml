@@ -35,6 +35,10 @@ ColumnLayout {
   property var stageColors: []
   property var stageTextColors: []
   property var format: null
+  // Emitted when keyboard focus moves to a stage or service row so the parent
+  // scroll view can keep it in view, or when pressing Up/Down at the chart edges.
+  signal rowFocused(Item item)
+  signal scrollBoundaryReached(real delta)
 
   // One row per boot stage before the login screen, in boot order, above the
   // service rows. After login screen is shown by the service bars instead.
@@ -46,6 +50,41 @@ ColumnLayout {
   // Domain bounds for the shared timeline (kernel clock + power-on offset).
   readonly property var axis: BootTime.waterfallAxis(report, stages, rows)
   readonly property bool loaded: services !== null && stages.length > 0 && format !== null
+  readonly property int totalRowCount: stages.length + rows.length
+  // Active row index for roving keyboard focus across stages + services.
+  property int focusedIndex: 0
+
+  onTotalRowCountChanged: {
+    if (totalRowCount > 0 && focusedIndex >= totalRowCount) {
+      focusedIndex = totalRowCount - 1;
+    } else if (totalRowCount === 0) {
+      focusedIndex = 0;
+    }
+  }
+
+  function rowItemAt(flatIndex) {
+    if (flatIndex < 0) {
+      return null;
+    }
+    if (flatIndex < stageRepeater.count) {
+      return stageRepeater.itemAt(flatIndex);
+    }
+    const serviceIndex = flatIndex - stageRepeater.count;
+    return serviceIndex < serviceRepeater.count ? serviceRepeater.itemAt(serviceIndex) : null;
+  }
+
+  function moveFocus(nextIndex) {
+    if (chart.totalRowCount <= 0) {
+      return;
+    }
+    chart.focusedIndex = Math.max(0, Math.min(nextIndex, chart.totalRowCount - 1));
+    if (rowsArea.activeFocus) {
+      const target = rowItemAt(chart.focusedIndex);
+      if (target) {
+        target.forceActiveFocus(Qt.TabFocusReason);
+      }
+    }
+  }
 
   readonly property int rowHeight: Math.ceil(smallMetrics.height) + 4
   // Height of the small "Services" header between the stage and service rows.
@@ -69,6 +108,8 @@ ColumnLayout {
                                              Kirigami.Theme.textColor.b, 0.1)
   readonly property color zebraColor: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g,
                                               Kirigami.Theme.textColor.b, 0.05)
+  readonly property color focusFillColor: Qt.rgba(Kirigami.Theme.focusColor.r, Kirigami.Theme.focusColor.g,
+                                                  Kirigami.Theme.focusColor.b, 0.12)
 
   // x of a moment on the plot (ms since the kernel started).
   function xOf(ms) {
@@ -145,12 +186,59 @@ ColumnLayout {
     }
   }
 
-  // All rows; the detail page scrolls when they do not fit. The boot stages
-  // come first in boot order, then the services below their small header.
-  Item {
+  // All rows; the detail page scrolls when they do not fit. One Tab stop enters
+  // the chart, and Up/Down/PageUp/PageDown/Home/End move roving focus across
+  // the boot stages and service rows (showing each row's tooltip and screen
+  // reader text without trapping Tab across dozens of rows).
+  FocusScope {
+    id: rowsArea
+
     Layout.fillWidth: true
     Layout.preferredHeight: chart.contentHeight
     visible: chart.loaded
+    activeFocusOnTab: chart.loaded && chart.totalRowCount > 0
+
+    Accessible.role: Accessible.List
+    Accessible.name: i18nc("@title", "Service start times")
+
+    Keys.onPressed: event => {
+      if (event.key === Qt.Key_Up) {
+        if (chart.focusedIndex > 0) {
+          chart.moveFocus(chart.focusedIndex - 1);
+        } else {
+          chart.scrollBoundaryReached(-Kirigami.Units.gridUnit * 3);
+        }
+        event.accepted = true;
+      } else if (event.key === Qt.Key_Down) {
+        if (chart.focusedIndex + 1 < chart.totalRowCount) {
+          chart.moveFocus(chart.focusedIndex + 1);
+        } else {
+          chart.scrollBoundaryReached(Kirigami.Units.gridUnit * 3);
+        }
+        event.accepted = true;
+      } else if (event.key === Qt.Key_PageUp) {
+        if (chart.focusedIndex > 0) {
+          chart.moveFocus(chart.focusedIndex - 10);
+        } else {
+          chart.scrollBoundaryReached(-Kirigami.Units.gridUnit * 9);
+        }
+        event.accepted = true;
+      } else if (event.key === Qt.Key_PageDown) {
+        if (chart.focusedIndex + 1 < chart.totalRowCount) {
+          chart.moveFocus(chart.focusedIndex + 10);
+        } else {
+          chart.scrollBoundaryReached(Kirigami.Units.gridUnit * 9);
+        }
+        event.accepted = true;
+      } else if (event.key === Qt.Key_Home) {
+        chart.moveFocus(0);
+        chart.scrollBoundaryReached(-Kirigami.Units.gridUnit * 9);
+        event.accepted = true;
+      } else if (event.key === Qt.Key_End) {
+        chart.moveFocus(chart.totalRowCount - 1);
+        event.accepted = true;
+      }
+    }
 
     Item {
       anchors.fill: parent
@@ -170,6 +258,7 @@ ColumnLayout {
 
       // Boot stages: one bar each, in the stage's color, across the whole boot.
       Repeater {
+        id: stageRepeater
         model: chart.loaded ? chart.stages : []
 
         Item {
@@ -178,6 +267,10 @@ ColumnLayout {
           required property var modelData
           required property int index
           readonly property color textColor: BootTime.stageColor(chart.stageTextColors, modelData.key)
+          readonly property bool keyboardFocused: stageRow.activeFocus
+
+          focus: chart.focusedIndex === index
+          onActiveFocusChanged: if (activeFocus) chart.rowFocused(stageRow)
 
           y: index * chart.rowHeight
           width: parent.width
@@ -192,8 +285,18 @@ ColumnLayout {
           // Zebra stripes, like the service rows below.
           Rectangle {
             anchors.fill: parent
-            visible: stageRow.index % 2 === 1
+            visible: stageRow.index % 2 === 1 && !stageRow.keyboardFocused
             color: chart.zebraColor
+          }
+
+          // Keyboard focus highlight and border.
+          Rectangle {
+            anchors.fill: parent
+            visible: stageRow.keyboardFocused
+            radius: 2
+            color: chart.focusFillColor
+            border.width: 1
+            border.color: Kirigami.Theme.focusColor
           }
 
           PlasmaComponents.Label {
@@ -231,8 +334,8 @@ ColumnLayout {
             id: stageHover
           }
 
-          QQC2.ToolTip.visible: stageHover.hovered
-          QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+          QQC2.ToolTip.visible: stageHover.hovered || stageRow.keyboardFocused
+          QQC2.ToolTip.delay: stageRow.keyboardFocused ? 0 : Kirigami.Units.toolTipDelay
           QQC2.ToolTip.text: i18nc("@info:tooltip boot stage, start time, duration",
                                    "%1\nStarted at %2, took %3", chart.format.stageNames[stageRow.modelData.key],
                                    chart.format.seconds(chart.axis.offsetMs + stageRow.modelData.startMs),
@@ -252,6 +355,7 @@ ColumnLayout {
       }
 
       Repeater {
+        id: serviceRepeater
         model: chart.loaded ? chart.rows : []
 
         Item {
@@ -259,8 +363,13 @@ ColumnLayout {
 
           required property var modelData
           required property int index
+          readonly property int flatIndex: chart.stages.length + index
           readonly property string stage: BootTime.unitStage(modelData.startMs, chart.report)
           readonly property color textColor: chart.stageTextColor(modelData.startMs)
+          readonly property bool keyboardFocused: row.activeFocus
+
+          focus: chart.focusedIndex === flatIndex
+          onActiveFocusChanged: if (activeFocus) chart.rowFocused(row)
 
           y: chart.servicesY + chart.groupHeaderHeight + index * chart.rowHeight
           width: parent.width
@@ -280,8 +389,18 @@ ColumnLayout {
           // Zebra stripes help the eye follow a row from name to bar.
           Rectangle {
             anchors.fill: parent
-            visible: row.index % 2 === 1
+            visible: row.index % 2 === 1 && !row.keyboardFocused
             color: chart.zebraColor
+          }
+
+          // Keyboard focus highlight and border.
+          Rectangle {
+            anchors.fill: parent
+            visible: row.keyboardFocused
+            radius: 2
+            color: chart.focusFillColor
+            border.width: 1
+            border.color: Kirigami.Theme.focusColor
           }
 
           PlasmaComponents.Label {
@@ -343,8 +462,8 @@ ColumnLayout {
             id: hover
           }
 
-          QQC2.ToolTip.visible: hover.hovered
-          QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+          QQC2.ToolTip.visible: hover.hovered || row.keyboardFocused
+          QQC2.ToolTip.delay: row.keyboardFocused ? 0 : Kirigami.Units.toolTipDelay
           QQC2.ToolTip.text: i18nc("@info:tooltip unit name, boot stage, start time, duration",
                                    "%1\n%2\nStarted at %3, took %4",
                                    modelData.name, chart.format.stageNames[row.stage],

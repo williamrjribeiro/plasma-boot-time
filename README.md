@@ -106,7 +106,7 @@ When it loads, the widget runs one read-only command: `systemctl show` for the b
 
 - **Themes:** text uses the colors of your Plasma theme. The bar uses two color sets, one for light themes and one for dark themes, picked automatically. Both sets were checked for color-blind separation and contrast.
 - **Color is never the only cue:** every stage has its name and time in the legend, the service legend names the stage colors, every service row names its stage in its tooltip and for screen readers, and services on the critical path have bold names and solid bars (also announced by screen readers). The light theme uses darker text shades so colored service names stay readable on white.
-- **Keyboard:** Tab moves between boots, Enter opens one, and Escape, Backspace or Alt+Left goes back. Focus returns to the boot you opened.
+- **Keyboard:** Tab, Shift+Tab, Up/Down and Home/End move between boots (Space, Enter or the forward arrow opens one). In a boot's details, Up/Down, PageUp/PageDown and Home/End scroll the view, Tab enters the waterfall to inspect individual stages and services with their tooltips, and Escape, Backspace or Alt+Left (Alt+Right in RTL) goes back with focus returned to the boot you opened. Ctrl+C copies the boot report and F5/Ctrl+R refreshes.
 - **Screen readers** get every stage and its time as text, each boot as text, and each service row as text.
 - **Motion:** the page slide follows Plasma's animation speed setting, so turning animations off in System Settings turns it off here too.
 - **Languages:** all text can be translated, and numbers and dates follow your locale. The bars and legend should flip for right-to-left languages; that hasn't been tested yet.

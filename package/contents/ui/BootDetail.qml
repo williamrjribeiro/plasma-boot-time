@@ -21,6 +21,7 @@ ColumnLayout {
   property string bootId
   // Space between the edge and the content, the same as in the list.
   property real inset: 0
+  property int enterFocusReason: Qt.TabFocusReason
   property var boots: []
   property var liveReport: null
   property var liveServices: null
@@ -43,6 +44,39 @@ ColumnLayout {
   readonly property var chartReport: page.isRunning ? page.liveReport : BootTime.reportFromEntry(page.entry)
   readonly property var chartServices: page.isRunning ? page.liveServices : page.stored
 
+  function scrollTo(targetY) {
+    const flickable = scroller.contentItem as Flickable;
+    if (!flickable) {
+      return;
+    }
+    const maxY = Math.max(0, flickable.contentHeight - flickable.height);
+    flickable.contentY = Math.max(0, Math.min(targetY, maxY));
+  }
+
+  function scrollBy(delta) {
+    const flickable = scroller.contentItem as Flickable;
+    if (!flickable) {
+      return;
+    }
+    scrollTo(flickable.contentY + delta);
+  }
+
+  // Scrolls the detail view just enough to keep a keyboard-focused row visible.
+  function ensureItemVisible(item) {
+    const flickable = scroller.contentItem as Flickable;
+    if (!flickable || !item) {
+      return;
+    }
+    const top = item.mapToItem(flickable.contentItem, 0, 0).y;
+    const bottom = top + item.height;
+    const margin = Kirigami.Units.largeSpacing;
+    if (top - margin < flickable.contentY) {
+      scrollTo(top - margin);
+    } else if (bottom + margin > flickable.contentY + flickable.height) {
+      scrollTo(bottom + margin - flickable.height);
+    }
+  }
+
   // The boot left the list (history cleared, for example): go back.
   onEntryChanged: if (!entry) Qt.callLater(page.back)
 
@@ -51,13 +85,31 @@ ColumnLayout {
       page.servicesRequested();
     }
   }
-  QQC2.StackView.onActivated: backButton.forceActiveFocus()
+  QQC2.StackView.onActivated: backButton.forceActiveFocus(page.enterFocusReason)
 
-  // Escape, Backspace and Alt+Left go back, like in a browser.
+  // Standard Qt/KDE back keys (Escape, Backspace, Alt+Left / Alt+Right in RTL,
+  // Back key) plus keyboard scrolling of the detail view.
   Keys.onPressed: event => {
-    if (event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace || event.key === Qt.Key_Back
-        || (event.key === Qt.Key_Left && (event.modifiers & Qt.AltModifier))) {
+    if (event.matches(StandardKey.Back) || event.key === Qt.Key_Escape || event.key === Qt.Key_Backspace) {
       page.back();
+      event.accepted = true;
+    } else if (event.key === Qt.Key_Down) {
+      scrollBy(Kirigami.Units.gridUnit * 3);
+      event.accepted = true;
+    } else if (event.key === Qt.Key_Up) {
+      scrollBy(-Kirigami.Units.gridUnit * 3);
+      event.accepted = true;
+    } else if (event.key === Qt.Key_PageDown) {
+      scrollBy(Math.max(Kirigami.Units.gridUnit * 6, scroller.availableHeight * 0.9));
+      event.accepted = true;
+    } else if (event.key === Qt.Key_PageUp) {
+      scrollBy(-Math.max(Kirigami.Units.gridUnit * 6, scroller.availableHeight * 0.9));
+      event.accepted = true;
+    } else if (event.key === Qt.Key_Home) {
+      scrollTo(0);
+      event.accepted = true;
+    } else if (event.key === Qt.Key_End) {
+      scrollTo(Infinity);
       event.accepted = true;
     }
   }
@@ -80,6 +132,8 @@ ColumnLayout {
       text: i18nc("@action:button", "Back")
       display: PlasmaComponents.AbstractButton.IconOnly
       onClicked: page.back()
+      Keys.onReturnPressed: event => { page.back(); event.accepted = true; }
+      Keys.onEnterPressed: event => { page.back(); event.accepted = true; }
 
       PlasmaComponents.ToolTip.text: text
       PlasmaComponents.ToolTip.visible: hovered
@@ -147,6 +201,8 @@ ColumnLayout {
           stageColors: page.stageColors
           stageTextColors: page.stageTextColors
           format: page.format
+          onRowFocused: item => page.ensureItemVisible(item)
+          onScrollBoundaryReached: delta => page.scrollBy(delta)
         }
       }
 

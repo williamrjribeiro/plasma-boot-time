@@ -25,11 +25,12 @@ ColumnLayout {
   property bool failed: false
   property var stageColors: []
   property var format: null
-  // Emitted with the boot ID of the chosen boot.
-  signal opened(string bootId)
+  // Emitted with the boot ID of the chosen boot and the Qt.FocusReason used.
+  signal opened(string bootId, int focusReason)
 
   readonly property var latest: list.boots.length > 0 ? list.boots[0] : null
   readonly property var older: list.boots.slice(1)
+  readonly property int rowCount: (latest ? 1 : 0) + older.length
   readonly property bool latestIsRunning: !!latest && !!list.liveReport && latest.id === list.liveReport.bootId
   // One scale for the older bars, covering the stages up to the login screen
   // (or startup finished without one), like the newest bar and the detail page.
@@ -37,19 +38,72 @@ ColumnLayout {
   // Space between the edge and the content of each row; the detail page uses
   // the same, so the content does not jump during the slide.
   readonly property real inset: Kirigami.Units.smallSpacing * 2
-  // Index of the boot whose page was last opened, to give it focus back.
+  // Index and focus reason of the boot whose page was last opened, to give it
+  // focus back cleanly on return.
   property int lastOpened: -1
+  property int lastOpenFocusReason: Qt.TabFocusReason
 
-  function open(index, bootId) {
+  function rowItemAt(index) {
+    if (index === 0) {
+      return list.latest ? latestDelegate : null;
+    }
+    if (index > 0 && index - 1 < olderRepeater.count) {
+      return olderRepeater.itemAt(index - 1);
+    }
+    return null;
+  }
+
+  function focusRow(index, reason) {
+    if (list.rowCount <= 0) {
+      return;
+    }
+    const target = rowItemAt(Math.max(0, Math.min(index, list.rowCount - 1)));
+    if (target) {
+      target.forceActiveFocus(reason !== undefined ? reason : Qt.TabFocusReason);
+    }
+  }
+
+  function focusCurrent(reason) {
+    focusRow(lastOpened >= 0 ? lastOpened : 0, reason);
+  }
+
+  function open(index, bootId, focusReason) {
+    const reason = focusReason !== undefined ? focusReason : Qt.OtherFocusReason;
     lastOpened = index;
-    opened(bootId);
+    lastOpenFocusReason = reason;
+    opened(bootId, reason);
+  }
+
+  // Standard Qt/KDE list navigation: Up/Down/Home/End move between boots,
+  // Return/Enter/Space and trailing arrow open the focused boot.
+  function handleRowKey(rowIndex, bootId, event) {
+    const forwardKey = list.LayoutMirroring.enabled ? Qt.Key_Left : Qt.Key_Right;
+    if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === forwardKey) {
+      open(rowIndex, bootId, Qt.TabFocusReason);
+      event.accepted = true;
+    } else if (event.key === Qt.Key_Up) {
+      if (rowIndex > 0) {
+        focusRow(rowIndex - 1, Qt.TabFocusReason);
+        event.accepted = true;
+      }
+    } else if (event.key === Qt.Key_Down) {
+      if (rowIndex + 1 < list.rowCount) {
+        focusRow(rowIndex + 1, Qt.TabFocusReason);
+        event.accepted = true;
+      }
+    } else if (event.key === Qt.Key_Home) {
+      focusRow(0, Qt.TabFocusReason);
+      event.accepted = true;
+    } else if (event.key === Qt.Key_End) {
+      focusRow(list.rowCount - 1, Qt.TabFocusReason);
+      event.accepted = true;
+    }
   }
 
   // Back from a detail page: keyboard users continue where they were.
   QQC2.StackView.onActivated: {
-    const item = lastOpened === 0 ? latestDelegate : olderRepeater.itemAt(lastOpened - 1);
-    if (item) {
-      item.forceActiveFocus();
+    if (lastOpened >= 0) {
+      focusCurrent(lastOpenFocusReason);
     }
   }
 
@@ -70,6 +124,8 @@ ColumnLayout {
 
     Layout.fillWidth: true
     visible: !!list.latest
+    focusPolicy: Qt.StrongFocus
+    highlighted: visualFocus
     hoverEnabled: true
     leftPadding: list.inset
     rightPadding: list.inset
@@ -80,10 +136,10 @@ ColumnLayout {
           : i18nc("@info accessible", "Latest boot, %1", list.format.formatBootDate(list.latest.epoch)))
         + ". " + list.format.accessibleSummary(summary.parts)
     Accessible.description: i18nc("@info accessible", "Opens the details of this boot")
+    Accessible.onPressAction: clicked()
 
-    onClicked: list.open(0, list.latest.id)
-    Keys.onReturnPressed: clicked()
-    Keys.onEnterPressed: clicked()
+    onClicked: list.open(0, list.latest.id, visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason)
+    Keys.onPressed: event => list.handleRowKey(0, list.latest.id, event)
 
     contentItem: ColumnLayout {
       spacing: Kirigami.Units.smallSpacing
@@ -149,6 +205,8 @@ ColumnLayout {
       readonly property var parts: BootTime.barParts(modelData)
 
       Layout.fillWidth: true
+      focusPolicy: Qt.StrongFocus
+      highlighted: visualFocus
       hoverEnabled: true
       leftPadding: list.inset
       rightPadding: list.inset
@@ -158,10 +216,10 @@ ColumnLayout {
                 "%1, %2 to the login screen. %3", list.format.formatBootDate(modelData.epoch),
                 list.format.seconds(BootTime.entryLoginMs(modelData)), list.format.accessibleSummary(parts))
       Accessible.description: i18nc("@info accessible", "Opens the details of this boot")
+      Accessible.onPressAction: clicked()
 
-      onClicked: list.open(index + 1, modelData.id)
-      Keys.onReturnPressed: clicked()
-      Keys.onEnterPressed: clicked()
+      onClicked: list.open(index + 1, modelData.id, visualFocus ? Qt.TabFocusReason : Qt.OtherFocusReason)
+      Keys.onPressed: event => list.handleRowKey(index + 1, modelData.id, event)
 
       contentItem: RowLayout {
         spacing: Kirigami.Units.smallSpacing

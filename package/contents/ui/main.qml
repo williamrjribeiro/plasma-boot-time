@@ -298,7 +298,10 @@ PlasmoidItem {
     stageColors: root.stageColors
     stageTextColors: root.stageTextColors
     expanded: root.expanded
+    exporting: root.exporting
     format: formatter
     onServicesRequested: root.requestServices()
+    onCopyReportRequested: root.copyReport()
+    onRefreshRequested: root.refresh()
   }
 }
