@@ -8,10 +8,12 @@ import { readFileSync, writeFileSync } from "node:fs";
 const source = readFileSync(new URL("../package/contents/code/boottime.js", import.meta.url), "utf8")
     .replace(/^\.pragma library\s*$/m, "");
 const names = ["COMMAND", "STAGES", "PALETTE_LIGHT", "PALETTE_DARK", "TEXT_PALETTE_LIGHT", "parseKeyValues", "computeReport",
-    "visibleSegments", "sumMs", "historyEntry", "parseHistory", "mergeHistory", "entrySegments", "barSegments", "MAX_HISTORY", "isDark",
-    "SERVICES_COMMAND", "parseServices", "buildWaterfall", "axisTicks", "unitLabel",
-    "compactServices", "parseServiceStore", "pruneServiceStore", "mergeServiceStore", "reportFromEntry",
-    "MAX_SERVICES_BOOTS",
+    "visibleSegments", "sumMs", "kernelOffsetMs", "historyEntry", "parseHistory", "mergeHistory", "bootsWithLive",
+    "entrySegments", "barSegments", "barParts", "maxBarMs", "MAX_HISTORY", "isDark",
+    "SERVICES_COMMAND", "parseServices", "buildWaterfall", "axisTicks", "waterfallAxis", "axisFraction", "unitLabel",
+    "compactServices", "parseServiceStore", "pruneServiceStore", "mergeServiceStore",
+    "syncBootStores", "recordBootServices",
+    "reportFromEntry", "MAX_SERVICES_BOOTS",
     "slowestFirst", "entryLoginMs", "entryTotalMs", "SORT_DATE", "MAX_LIST", "listBoots",
     "stageColor", "unitStage", "stageRows",
     "REPORT_FORMAT", "EXPORT_COMMAND", "parseReportInfo", "isoTime", "journalBootId", "csvField",
@@ -618,4 +620,72 @@ test("report: matches docs/sample-report.md", () => {
         writeFileSync(url, sampleReport());
     }
     assert.equal(sampleReport(), readFileSync(url, "utf8"));
+});
+
+test("bar parts and shared scale: pure domain projections over boot entries", () => {
+    const a = { id: "a", epoch: 1, loginMs: 15, ms: [1, 2, 3, 4, 5, 99] };
+    const b = { id: "b", epoch: 2, loginMs: 30, ms: [10, 0, 5, 5, 10, 50] };
+    assert.deepEqual(BT.barParts(a).map((p) => p.key), ["system", "initrd", "kernel", "loader", "firmware"]);
+    assert.deepEqual(BT.barParts(null), []);
+    assert.equal(BT.maxBarMs([a, b]), 30);
+    assert.equal(BT.maxBarMs([]), 0);
+    assert.equal(BT.kernelOffsetMs(SAMPLE_BOOT.segments), 3735 + 958);
+    assert.equal(BT.kernelOffsetMs([]), 0);
+});
+
+test("store sync and service recording: pure persistence rules without mutating inputs", () => {
+    const oldHistory = [histEntry("b1", 1), histEntry("b2", 2)];
+    const cached = BT.compactServices(SAMPLE_SERVICES);
+    const oldStore = { [SAMPLE_BOOT.bootId]: cached, stale: cached };
+
+    const synced = BT.syncBootStores(oldHistory, oldStore, SAMPLE_BOOT);
+    assert.equal(synced.history[0].id, SAMPLE_BOOT.bootId);
+    assert.equal(synced.history.length, 3);
+    assert.deepEqual(Object.keys(synced.serviceStore), [SAMPLE_BOOT.bootId]);
+    assert.deepEqual(synced.cachedServices, cached);
+    assert.equal(oldHistory.length, 2, "input history is untouched");
+    assert.deepEqual(Object.keys(oldStore).sort(), [SAMPLE_BOOT.bootId, "stale"], "input store is untouched");
+
+    // Unfinished boot leaves stores unchanged.
+    const unfinished = { ...SAMPLE_BOOT, finished: false };
+    const untouched = BT.syncBootStores(oldHistory, oldStore, unfinished);
+    assert.deepEqual(untouched.history, oldHistory);
+    assert.deepEqual(untouched.serviceStore, oldStore);
+    assert.equal(untouched.cachedServices, null);
+
+    // Recording services keeps the boot even if history has not been persisted yet.
+    const recorded = BT.recordBootServices([], {}, SAMPLE_BOOT, SAMPLE_SERVICES);
+    assert.deepEqual(Object.keys(recorded), [SAMPLE_BOOT.bootId]);
+    assert.equal(recorded[SAMPLE_BOOT.bootId].units.length, 80);
+    assert.deepEqual(BT.recordBootServices(oldHistory, oldStore, unfinished, SAMPLE_SERVICES), oldStore);
+});
+
+test("waterfall axis and fraction: domain bounds and clamped ratios", () => {
+    const stages = BT.stageRows(SAMPLE_BOOT);
+    const rows = BT.buildWaterfall(SAMPLE_SERVICES, { endMs: SAMPLE_BOOT.marks.finish, minMs: 150 });
+    const axis = BT.waterfallAxis(SAMPLE_BOOT, stages, rows);
+    assert.equal(axis.hasLogin, true);
+    assert.deepEqual(axis.unitStages, ["initrd", "system", "after"]);
+    assert.equal(axis.offsetMs, 3735 + 958);
+    assert.equal(axis.fromMs, stages[0].startMs);
+    assert.equal(axis.endMs, SAMPLE_BOOT.marks.finish);
+    assert.equal(axis.loginMs, SAMPLE_BOOT.marks.login);
+    assert.equal(axis.showLoginMarker, true);
+
+    // Without a login screen, no login marker and only two unit stages.
+    const noLogin = BT.computeReport(BT.parseKeyValues(SAMPLE.replace(/^DM.*$/gm, "")));
+    const noLoginAxis = BT.waterfallAxis(noLogin, BT.stageRows(noLogin), []);
+    assert.equal(noLoginAxis.hasLogin, false);
+    assert.deepEqual(noLoginAxis.unitStages, ["initrd", "system"]);
+    assert.equal(noLoginAxis.showLoginMarker, false);
+
+    // Fallback start time from service rows when stage rows are empty.
+    const rowOnlyAxis = BT.waterfallAxis(SAMPLE_BOOT, [], [{ startMs: 1250 }, { startMs: 430 }]);
+    assert.equal(rowOnlyAxis.fromMs, 400);
+
+    // Clamped 0..1 position along the axis.
+    assert.equal(BT.axisFraction(-500, 0, 1000), 0);
+    assert.equal(BT.axisFraction(250, 0, 1000), 0.25);
+    assert.equal(BT.axisFraction(1500, 0, 1000), 1);
+    assert.equal(BT.axisFraction(0, 0, 0), 0);
 });

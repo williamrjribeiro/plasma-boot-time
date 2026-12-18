@@ -12,26 +12,32 @@ import org.kde.plasma.plasmoid
 MouseArea {
   id: compact
 
+  property var report: null
+  property var format: null
+  property string accessibleName: ""
+  property string accessibleDescription: ""
+  signal toggled()
+
   readonly property bool vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
   readonly property string valueText: {
-    if (!root.report) {
+    if (!compact.report || !compact.format) {
       return "–";
     }
-    if (root.report.loginMs !== null) {
-      return root.seconds(root.report.loginMs);
+    if (compact.report.loginMs !== null) {
+      return compact.format.seconds(compact.report.loginMs);
     }
-    return root.report.totalMs !== null ? root.seconds(root.report.totalMs) : "…";
+    return compact.report.totalMs !== null ? compact.format.seconds(compact.report.totalMs) : "…";
   }
 
   Layout.minimumWidth: vertical ? Kirigami.Units.iconSizes.small : layout.implicitWidth
   Layout.preferredWidth: Layout.minimumWidth
 
   hoverEnabled: true
-  onClicked: root.expanded = !root.expanded
+  onClicked: compact.toggled()
 
   Accessible.role: Accessible.Button
-  Accessible.name: root.toolTipMainText
-  Accessible.description: root.toolTipSubText
+  Accessible.name: compact.accessibleName
+  Accessible.description: compact.accessibleDescription
 
   RowLayout {
     id: layout

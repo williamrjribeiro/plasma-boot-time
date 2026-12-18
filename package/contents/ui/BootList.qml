@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 William R. J. Ribeiro
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
@@ -18,21 +20,20 @@ import "../code/boottime.js" as BootTime
 ColumnLayout {
   id: list
 
+  property var boots: []
+  property var liveReport: null
+  property bool failed: false
+  property var stageColors: []
+  property var format: null
   // Emitted with the boot ID of the chosen boot.
   signal opened(string bootId)
 
-  readonly property var latest: root.boots.length > 0 ? root.boots[0] : null
-  readonly property var older: root.boots.slice(1)
-  readonly property bool latestIsRunning: !!latest && !!root.report && latest.id === root.report.bootId
+  readonly property var latest: list.boots.length > 0 ? list.boots[0] : null
+  readonly property var older: list.boots.slice(1)
+  readonly property bool latestIsRunning: !!latest && !!list.liveReport && latest.id === list.liveReport.bootId
   // One scale for the older bars, covering the stages up to the login screen
   // (or startup finished without one), like the newest bar and the detail page.
-  readonly property real olderScale: {
-    let max = 0;
-    for (const entry of older) {
-      max = Math.max(max, BootTime.sumMs(BootTime.barSegments(entry)));
-    }
-    return max;
-  }
+  readonly property real olderScale: BootTime.maxBarMs(older)
   // Space between the edge and the content of each row; the detail page uses
   // the same, so the content does not jump during the slide.
   readonly property real inset: Kirigami.Units.smallSpacing * 2
@@ -58,9 +59,9 @@ ColumnLayout {
     Layout.fillWidth: true
     Layout.margins: Kirigami.Units.largeSpacing
     visible: !list.latest
-    iconName: root.failed ? "dialog-warning" : "chronometer"
-    text: root.failed ? i18n("Boot times are not available") : i18n("Reading boot times…")
-    explanation: root.failed ? i18n("systemd did not report any boot timestamps.") : ""
+    iconName: list.failed ? "dialog-warning" : "chronometer"
+    text: list.failed ? i18n("Boot times are not available") : i18n("Reading boot times…")
+    explanation: list.failed ? i18n("systemd did not report any boot timestamps.") : ""
   }
 
   // The newest boot, at full size for emphasis.
@@ -73,10 +74,11 @@ ColumnLayout {
     leftPadding: list.inset
     rightPadding: list.inset
 
-    Accessible.name: !list.latest ? ""
-      : (list.latestIsRunning ? i18nc("@info accessible", "Current boot, %1", root.formatBootDate(list.latest.epoch))
-                              : i18nc("@info accessible", "Latest boot, %1", root.formatBootDate(list.latest.epoch)))
-        + ". " + root.accessibleSummary(summary.parts)
+    Accessible.name: !list.latest || !list.format ? ""
+      : (list.latestIsRunning
+          ? i18nc("@info accessible", "Current boot, %1", list.format.formatBootDate(list.latest.epoch))
+          : i18nc("@info accessible", "Latest boot, %1", list.format.formatBootDate(list.latest.epoch)))
+        + ". " + list.format.accessibleSummary(summary.parts)
     Accessible.description: i18nc("@info accessible", "Opens the details of this boot")
 
     onClicked: list.open(0, list.latest.id)
@@ -96,7 +98,7 @@ ColumnLayout {
         }
         PlasmaComponents.Label {
           Layout.fillWidth: true
-          text: list.latest ? root.formatBootDate(list.latest.epoch) : ""
+          text: list.latest && list.format ? list.format.formatBootDate(list.latest.epoch) : ""
           opacity: 0.8
           elide: Text.ElideRight
         }
@@ -115,7 +117,9 @@ ColumnLayout {
         id: summary
         Layout.fillWidth: true
         entry: list.latest
-        live: list.latestIsRunning ? root.report : null
+        live: list.latestIsRunning ? list.liveReport : null
+        stageColors: list.stageColors
+        format: list.format
       }
     }
   }
@@ -142,16 +146,17 @@ ColumnLayout {
 
       required property var modelData
       required property int index
-      readonly property var parts: BootTime.slowestFirst(BootTime.visibleSegments(BootTime.barSegments(modelData)))
+      readonly property var parts: BootTime.barParts(modelData)
 
       Layout.fillWidth: true
       hoverEnabled: true
       leftPadding: list.inset
       rightPadding: list.inset
 
-      Accessible.name: i18nc("@info accessible: boot date, time to login screen, stages",
-                             "%1, %2 to the login screen. %3", root.formatBootDate(modelData.epoch),
-                             root.seconds(BootTime.entryLoginMs(modelData)), root.accessibleSummary(parts))
+      Accessible.name: !list.format ? ""
+        : i18nc("@info accessible: boot date, time to login screen, stages",
+                "%1, %2 to the login screen. %3", list.format.formatBootDate(modelData.epoch),
+                list.format.seconds(BootTime.entryLoginMs(modelData)), list.format.accessibleSummary(parts))
       Accessible.description: i18nc("@info accessible", "Opens the details of this boot")
 
       onClicked: list.open(index + 1, modelData.id)
@@ -162,7 +167,7 @@ ColumnLayout {
         spacing: Kirigami.Units.smallSpacing
 
         PlasmaComponents.Label {
-          text: root.formatBootDate(row.modelData.epoch)
+          text: list.format ? list.format.formatBootDate(row.modelData.epoch) : ""
           font.pointSize: Kirigami.Theme.smallFont.pointSize
           opacity: 0.8
         }
@@ -170,14 +175,14 @@ ColumnLayout {
           Layout.fillWidth: true
           Layout.alignment: Qt.AlignVCenter
           parts: row.parts
-          colors: root.stageColors
+          colors: list.stageColors
           scaleMs: list.olderScale
           barHeight: 8
           blockRadius: 2
           Accessible.ignored: true
         }
         PlasmaComponents.Label {
-          text: root.seconds(BootTime.entryLoginMs(row.modelData))
+          text: list.format ? list.format.seconds(BootTime.entryLoginMs(row.modelData)) : ""
           font.pointSize: Kirigami.Theme.smallFont.pointSize
           // Tabular figures keep the column of numbers aligned.
           font.features: { "tnum": 1 }

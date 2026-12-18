@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 William R. J. Ribeiro
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.components as PlasmaComponents
-import org.kde.plasma.plasmoid
 
 import "../code/boottime.js" as BootTime
 
@@ -28,38 +29,23 @@ ColumnLayout {
 
   property var report: null
   property var services: null
+  property bool failed: false
+  property int sortBy: 0
+  property int minMs: 0
+  property var stageColors: []
+  property var stageTextColors: []
+  property var format: null
 
-  readonly property bool hasLogin: report !== null && report.marks.login !== null
-                                  && report.marks.login !== undefined
-  // Stages a service can start in, for the colored-name legend.
-  readonly property var unitStages: hasLogin ? ["initrd", "system", "after"] : ["initrd", "system"]
-  // The axis covers the whole boot, from power on to startup finished, so
-  // every service bar runs its full length. Bars that finish after the login
-  // screen cross its marker; bars that start after it begin to its right.
-  readonly property real axisEndMs: !report ? 0
-    : (report.marks.finish || report.marks.login || 0)
-  readonly property var rows: services && axisEndMs > 0
-    ? BootTime.buildWaterfall(services, { endMs: axisEndMs, minMs: Plasmoid.configuration.serviceMinMs,
-                                       sortBy: root.sortBy })
-    : []
   // One row per boot stage before the login screen, in boot order, above the
   // service rows. After login screen is shown by the service bars instead.
   readonly property var stages: report ? BootTime.stageRows(report) : []
-  readonly property bool loaded: services !== null && stages.length > 0
-  // Times on the axis count from power on, like the headline. Monotonic
-  // times count from the kernel start, so firmware and bootloader are added.
-  readonly property real offsetMs: report ? report.segments[0].ms + report.segments[1].ms : 0
-  // The axis starts at power on, where the first stage begins.
-  readonly property real fromMs: {
-    if (chart.stages.length > 0) {
-      return chart.stages[0].startMs;
-    }
-    return chart.rows.length > 0
-      ? Math.floor(Math.min.apply(null, chart.rows.map(r => r.startMs)) / 100) * 100 : 0;
-  }
-  readonly property real spanMs: Math.max(1, axisEndMs - fromMs)
-  readonly property real loginMs: report && report.marks.login !== null ? report.marks.login : -1
-  readonly property bool showLoginMarker: loginMs > fromMs && loginMs <= axisEndMs + 1
+  readonly property real axisEndMs: report && report.marks ? (report.marks.finish || report.marks.login || 0) : 0
+  readonly property var rows: services && axisEndMs > 0
+    ? BootTime.buildWaterfall(services, { endMs: axisEndMs, minMs: chart.minMs, sortBy: chart.sortBy })
+    : []
+  // Domain bounds for the shared timeline (kernel clock + power-on offset).
+  readonly property var axis: BootTime.waterfallAxis(report, stages, rows)
+  readonly property bool loaded: services !== null && stages.length > 0 && format !== null
 
   readonly property int rowHeight: Math.ceil(smallMetrics.height) + 4
   // Height of the small "Services" header between the stage and service rows.
@@ -72,8 +58,8 @@ ColumnLayout {
   readonly property real timeWidth: timeMetrics.width + Kirigami.Units.smallSpacing
   readonly property real plotX: nameWidth + Kirigami.Units.smallSpacing
   readonly property real plotWidth: Math.max(1, rowWidth - plotX - timeWidth - Kirigami.Units.smallSpacing)
-  readonly property var ticks: BootTime.axisTicks(offsetMs + fromMs, offsetMs + axisEndMs, plotWidth,
-                                                  Kirigami.Units.gridUnit * 2.5)
+  readonly property var ticks: BootTime.axisTicks(axis.offsetMs + axis.fromMs, axis.offsetMs + axis.endMs,
+                                                  plotWidth, Kirigami.Units.gridUnit * 2.5)
 
   // Solid bars for units on the critical chain; faded bars for the rest.
   readonly property color criticalColor: Kirigami.Theme.textColor
@@ -81,15 +67,17 @@ ColumnLayout {
                                               Kirigami.Theme.textColor.b, 0.35)
   readonly property color lineColor: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g,
                                              Kirigami.Theme.textColor.b, 0.1)
+  readonly property color zebraColor: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g,
+                                              Kirigami.Theme.textColor.b, 0.05)
 
   // x of a moment on the plot (ms since the kernel started).
   function xOf(ms) {
-    return plotX + plotWidth * (Math.min(Math.max(ms, fromMs), axisEndMs) - fromMs) / spanMs;
+    return plotX + plotWidth * BootTime.axisFraction(ms, axis.fromMs, axis.endMs);
   }
 
   // Text color for a service, from the stage it started in.
   function stageTextColor(startMs) {
-    return BootTime.stageColor(root.stageTextColors, BootTime.unitStage(startMs, chart.report))
+    return BootTime.stageColor(chart.stageTextColors, BootTime.unitStage(startMs, chart.report))
            || Kirigami.Theme.textColor;
   }
 
@@ -102,7 +90,7 @@ ColumnLayout {
   TextMetrics {
     id: timeMetrics
     font: Kirigami.Theme.smallFont
-    text: root.duration(888)
+    text: chart.format ? chart.format.duration(888) : "888 ms"
   }
 
   Kirigami.Heading {
@@ -116,7 +104,7 @@ ColumnLayout {
     Layout.fillWidth: true
     visible: !chart.loaded
     text: chart.report && !chart.report.finished ? i18n("Service start times appear once startup has finished.")
-      : root.servicesFailed || chart.services ? i18n("Service timings are not available.")
+      : chart.failed || chart.services ? i18n("Service timings are not available.")
       : i18n("Reading service timings…")
     font.pointSize: Kirigami.Theme.smallFont.pointSize
     opacity: 0.8
@@ -141,7 +129,7 @@ ColumnLayout {
 
       PlasmaComponents.Label {
         required property real modelData
-        readonly property real at: chart.xOf(modelData - chart.offsetMs)
+        readonly property real at: chart.xOf(modelData - chart.axis.offsetMs)
         x: Math.max(chart.plotX, Math.min(chart.plotX + chart.plotWidth - width, at - width / 2))
         text: i18nc("@label time axis, seconds since power on", "%1 s",
                     Number(modelData / 1000).toLocaleString(Qt.locale(), "f", modelData % 1000 === 0 ? 0 : 1))
@@ -173,7 +161,7 @@ ColumnLayout {
 
         Rectangle {
           required property real modelData
-          x: Math.round(chart.xOf(modelData - chart.offsetMs))
+          x: Math.round(chart.xOf(modelData - chart.axis.offsetMs))
           width: 1
           height: parent.height
           color: chart.lineColor
@@ -182,14 +170,14 @@ ColumnLayout {
 
       // Boot stages: one bar each, in the stage's color, across the whole boot.
       Repeater {
-        model: chart.stages
+        model: chart.loaded ? chart.stages : []
 
         Item {
           id: stageRow
 
           required property var modelData
           required property int index
-          readonly property color textColor: BootTime.stageColor(root.stageTextColors, modelData.key)
+          readonly property color textColor: BootTime.stageColor(chart.stageTextColors, modelData.key)
 
           y: index * chart.rowHeight
           width: parent.width
@@ -197,21 +185,22 @@ ColumnLayout {
 
           Accessible.role: Accessible.ListItem
           Accessible.name: i18nc("@info accessible row: boot stage, start, duration",
-                                 "%1, started at %2, took %3", root.stageNames[modelData.key],
-                                 root.seconds(chart.offsetMs + modelData.startMs), root.duration(modelData.ms))
+                                 "%1, started at %2, took %3", chart.format.stageNames[modelData.key],
+                                 chart.format.seconds(chart.axis.offsetMs + modelData.startMs),
+                                 chart.format.duration(modelData.ms))
 
           // Zebra stripes, like the service rows below.
           Rectangle {
             anchors.fill: parent
             visible: stageRow.index % 2 === 1
-            color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.05)
+            color: chart.zebraColor
           }
 
           PlasmaComponents.Label {
             width: chart.nameWidth
             height: parent.height
             verticalAlignment: Text.AlignVCenter
-            text: root.stageNames[stageRow.modelData.key]
+            text: chart.format.stageNames[stageRow.modelData.key]
             color: stageRow.textColor
             font.pointSize: Kirigami.Theme.smallFont.pointSize
             font.weight: Font.DemiBold
@@ -224,14 +213,14 @@ ColumnLayout {
             height: Math.round(chart.rowHeight * 0.5)
             anchors.verticalCenter: parent.verticalCenter
             radius: Math.min(2, width / 2)
-            color: BootTime.stageColor(root.stageColors, stageRow.modelData.key)
+            color: BootTime.stageColor(chart.stageColors, stageRow.modelData.key)
           }
 
           PlasmaComponents.Label {
             anchors.right: parent.right
             height: parent.height
             verticalAlignment: Text.AlignVCenter
-            text: root.duration(stageRow.modelData.ms)
+            text: chart.format.duration(stageRow.modelData.ms)
             color: stageRow.textColor
             font.pointSize: Kirigami.Theme.smallFont.pointSize
             font.weight: Font.DemiBold
@@ -245,9 +234,9 @@ ColumnLayout {
           QQC2.ToolTip.visible: stageHover.hovered
           QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
           QQC2.ToolTip.text: i18nc("@info:tooltip boot stage, start time, duration",
-                                   "%1\nStarted at %2, took %3", root.stageNames[stageRow.modelData.key],
-                                   root.seconds(chart.offsetMs + stageRow.modelData.startMs),
-                                   root.duration(stageRow.modelData.ms))
+                                   "%1\nStarted at %2, took %3", chart.format.stageNames[stageRow.modelData.key],
+                                   chart.format.seconds(chart.axis.offsetMs + stageRow.modelData.startMs),
+                                   chart.format.duration(stageRow.modelData.ms))
         }
       }
 
@@ -263,7 +252,7 @@ ColumnLayout {
       }
 
       Repeater {
-        model: chart.rows
+        model: chart.loaded ? chart.rows : []
 
         Item {
           id: row
@@ -280,15 +269,19 @@ ColumnLayout {
           Accessible.role: Accessible.ListItem
           Accessible.name: (modelData.critical
             ? i18nc("@info accessible row: unit, stage, start, duration", "%1, %2, started at %3, took %4, on the critical path",
-                    modelData.label, root.stageNames[row.stage], root.seconds(chart.offsetMs + modelData.startMs), root.duration(modelData.ms))
+                    modelData.label, chart.format.stageNames[row.stage],
+                    chart.format.seconds(chart.axis.offsetMs + modelData.startMs),
+                    chart.format.duration(modelData.ms))
             : i18nc("@info accessible row: unit, stage, start, duration", "%1, %2, started at %3, took %4",
-                    modelData.label, root.stageNames[row.stage], root.seconds(chart.offsetMs + modelData.startMs), root.duration(modelData.ms)))
+                    modelData.label, chart.format.stageNames[row.stage],
+                    chart.format.seconds(chart.axis.offsetMs + modelData.startMs),
+                    chart.format.duration(modelData.ms)))
 
           // Zebra stripes help the eye follow a row from name to bar.
           Rectangle {
             anchors.fill: parent
             visible: row.index % 2 === 1
-            color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.05)
+            color: chart.zebraColor
           }
 
           PlasmaComponents.Label {
@@ -340,7 +333,7 @@ ColumnLayout {
             anchors.right: parent.right
             height: parent.height
             verticalAlignment: Text.AlignVCenter
-            text: root.duration(row.modelData.ms)
+            text: chart.format.duration(row.modelData.ms)
             color: row.textColor
             font.pointSize: Kirigami.Theme.smallFont.pointSize
             font.features: { "tnum": 1 }
@@ -354,17 +347,17 @@ ColumnLayout {
           QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
           QQC2.ToolTip.text: i18nc("@info:tooltip unit name, boot stage, start time, duration",
                                    "%1\n%2\nStarted at %3, took %4",
-                                   modelData.name, root.stageNames[row.stage],
-                                   root.seconds(chart.offsetMs + modelData.startMs),
-                                   root.duration(modelData.ms))
+                                   modelData.name, chart.format.stageNames[row.stage],
+                                   chart.format.seconds(chart.axis.offsetMs + modelData.startMs),
+                                   chart.format.duration(modelData.ms))
         }
       }
 
       // Login screen marker: services crossing it were still starting when
       // the login screen appeared; services starting to its right began later.
       Rectangle {
-        visible: chart.showLoginMarker
-        x: Math.round(chart.xOf(chart.loginMs))
+        visible: chart.axis.showLoginMarker
+        x: Math.round(chart.xOf(chart.axis.loginMs))
         width: 2
         height: parent.height
         color: Kirigami.Theme.textColor
@@ -406,7 +399,7 @@ ColumnLayout {
       }
     }
     RowLayout {
-      visible: chart.showLoginMarker
+      visible: chart.axis.showLoginMarker
       spacing: Kirigami.Units.smallSpacing
       Rectangle {
         Layout.preferredWidth: 2
@@ -415,8 +408,10 @@ ColumnLayout {
         opacity: 0.7
       }
       PlasmaComponents.Label {
-        text: i18nc("@label legend: the vertical line marks this moment", "Login screen (%1)",
-                    root.seconds(chart.offsetMs + chart.loginMs))
+        text: chart.format && chart.axis.showLoginMarker
+          ? i18nc("@label legend: the vertical line marks this moment", "Login screen (%1)",
+                  chart.format.seconds(chart.axis.offsetMs + chart.axis.loginMs))
+          : ""
         font.pointSize: Kirigami.Theme.smallFont.pointSize
       }
     }
@@ -434,12 +429,12 @@ ColumnLayout {
       opacity: 0.8
     }
     Repeater {
-      model: chart.unitStages
+      model: chart.axis.unitStages
 
       PlasmaComponents.Label {
         required property string modelData
-        text: root.stageNames[modelData]
-        color: BootTime.stageColor(root.stageTextColors, modelData)
+        text: chart.format ? chart.format.stageNames[modelData] : ""
+        color: BootTime.stageColor(chart.stageTextColors, modelData)
         font.pointSize: Kirigami.Theme.smallFont.pointSize
       }
     }
@@ -447,9 +442,9 @@ ColumnLayout {
 
   PlasmaComponents.Label {
     Layout.fillWidth: true
-    visible: chart.rows.length > 0 && Plasmoid.configuration.serviceMinMs > 0
-    text: i18n("Services shorter than %1 are hidden unless they are on the critical path.",
-               root.duration(Plasmoid.configuration.serviceMinMs))
+    visible: chart.rows.length > 0 && chart.minMs > 0
+    text: chart.format ? i18n("Services shorter than %1 are hidden unless they are on the critical path.",
+                              chart.format.duration(chart.minMs)) : ""
     font.pointSize: Kirigami.Theme.smallFont.pointSize
     wrapMode: Text.WordWrap
     opacity: 0.7

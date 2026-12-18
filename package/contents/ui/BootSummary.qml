@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 William R. J. Ribeiro
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
@@ -18,10 +20,12 @@ ColumnLayout {
   property var entry: null
   // The computeReport() result when this is the running boot, else null.
   property var live: null
+  property var stageColors: []
+  property var format: null
 
   // The bar stops at the login screen; the note below still reports when
   // every service finished starting.
-  readonly property var parts: entry ? BootTime.slowestFirst(BootTime.visibleSegments(BootTime.barSegments(entry))) : []
+  readonly property var parts: BootTime.barParts(entry)
   readonly property bool hasLogin: !!entry && entry.loginMs !== null && entry.loginMs !== undefined
   readonly property bool finished: !live || live.finished
 
@@ -34,9 +38,9 @@ ColumnLayout {
 
     PlasmaComponents.Label {
       Layout.fillWidth: true
-      text: !summary.entry ? ""
-        : summary.hasLogin ? root.seconds(summary.entry.loginMs)
-        : summary.finished ? root.seconds(BootTime.entryTotalMs(summary.entry))
+      text: !summary.entry || !summary.format ? ""
+        : summary.hasLogin ? summary.format.seconds(summary.entry.loginMs)
+        : summary.finished ? summary.format.seconds(BootTime.entryTotalMs(summary.entry))
         : "…"
       font.pointSize: Kirigami.Theme.defaultFont.pointSize * 2.6
       font.weight: Font.DemiBold
@@ -55,9 +59,9 @@ ColumnLayout {
     Layout.fillWidth: true
     visible: summary.parts.length > 0
     parts: summary.parts
-    colors: root.stageColors
+    colors: summary.stageColors
     barHeight: 28
-    Accessible.name: root.accessibleSummary(summary.parts)
+    Accessible.name: summary.format ? summary.format.accessibleSummary(summary.parts) : ""
   }
 
   // Legend: stage names in bar order, each with its duration. Identity never
@@ -71,6 +75,7 @@ ColumnLayout {
       model: summary.parts
 
       RowLayout {
+        id: legendItem
         required property var modelData
         spacing: Kirigami.Units.smallSpacing
 
@@ -78,11 +83,12 @@ ColumnLayout {
           Layout.preferredWidth: Kirigami.Units.gridUnit * 0.6
           Layout.preferredHeight: Kirigami.Units.gridUnit * 0.6
           radius: 2
-          color: BootTime.stageColor(root.stageColors, modelData.key)
+          color: BootTime.stageColor(summary.stageColors, legendItem.modelData.key)
         }
         PlasmaComponents.Label {
-          text: i18nc("@label stage name and its duration, e.g. Kernel 0.9 s", "%1 %2",
-                      root.stageNames[modelData.key], root.seconds(modelData.ms))
+          text: summary.format ? i18nc("@label stage name and its duration, e.g. Kernel 0.9 s", "%1 %2",
+                                       summary.format.stageNames[legendItem.modelData.key],
+                                       summary.format.seconds(legendItem.modelData.ms)) : ""
         }
       }
     }
@@ -99,8 +105,8 @@ ColumnLayout {
   PlasmaComponents.Label {
     Layout.fillWidth: true
     visible: summary.finished && summary.hasLogin
-    text: summary.entry ? i18n("All services finished starting after %1.",
-                               root.seconds(BootTime.entryTotalMs(summary.entry))) : ""
+    text: summary.entry && summary.format ? i18n("All services finished starting after %1.",
+                                                 summary.format.seconds(BootTime.entryTotalMs(summary.entry))) : ""
     wrapMode: Text.WordWrap
     opacity: 0.8
   }

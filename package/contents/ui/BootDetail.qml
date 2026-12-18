@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 William R. J. Ribeiro
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
@@ -19,23 +21,34 @@ ColumnLayout {
   property string bootId
   // Space between the edge and the content, the same as in the list.
   property real inset: 0
+  property var boots: []
+  property var liveReport: null
+  property var liveServices: null
+  property var savedServices: ({})
+  property bool servicesFailed: false
+  property int sortBy: 0
+  property int serviceMinMs: 0
+  property var stageColors: []
+  property var stageTextColors: []
+  property var format: null
   signal back()
+  signal servicesRequested()
 
-  readonly property var entry: root.boots.find(e => e.id === bootId) || null
-  readonly property bool isRunning: !!entry && !!root.report && entry.id === root.report.bootId
+  readonly property var entry: page.boots.find(e => e.id === page.bootId) || null
+  readonly property bool isRunning: !!entry && !!page.liveReport && entry.id === page.liveReport.bootId
   // Saved timings for an earlier boot, or null when none were recorded.
-  readonly property var stored: root.savedServices[page.bootId] || null
+  readonly property var stored: page.savedServices[page.bootId] || null
   // The waterfall reads a report-shaped object and parsed services, whether
   // they are the live ones or rebuilt from the saved boot.
-  readonly property var chartReport: page.isRunning ? root.report : BootTime.reportFromEntry(page.entry)
-  readonly property var chartServices: page.isRunning ? root.services : page.stored
+  readonly property var chartReport: page.isRunning ? page.liveReport : BootTime.reportFromEntry(page.entry)
+  readonly property var chartServices: page.isRunning ? page.liveServices : page.stored
 
   // The boot left the list (history cleared, for example): go back.
   onEntryChanged: if (!entry) Qt.callLater(page.back)
 
   Component.onCompleted: {
     if (isRunning) {
-      root.requestServices();
+      page.servicesRequested();
     }
   }
   QQC2.StackView.onActivated: backButton.forceActiveFocus()
@@ -85,7 +98,7 @@ ColumnLayout {
       }
       PlasmaComponents.Label {
         Layout.fillWidth: true
-        text: page.entry ? root.formatBootDate(page.entry.epoch) : ""
+        text: page.entry && page.format ? page.format.formatBootDate(page.entry.epoch) : ""
         font.pointSize: Kirigami.Theme.smallFont.pointSize
         opacity: 0.8
         elide: Text.ElideRight
@@ -114,7 +127,9 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.topMargin: Kirigami.Units.smallSpacing
         entry: page.entry
-        live: page.isRunning ? root.report : null
+        live: page.isRunning ? page.liveReport : null
+        stageColors: page.stageColors
+        format: page.format
       }
 
       // Created only when this page opens: for the running boot while its
@@ -126,6 +141,12 @@ ColumnLayout {
         sourceComponent: ServiceWaterfall {
           report: page.chartReport
           services: page.chartServices
+          failed: page.isRunning && page.servicesFailed
+          sortBy: page.sortBy
+          minMs: page.serviceMinMs
+          stageColors: page.stageColors
+          stageTextColors: page.stageTextColors
+          format: page.format
         }
       }
 

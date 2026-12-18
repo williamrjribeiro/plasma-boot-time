@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 William R. J. Ribeiro
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import org.kde.kirigami as Kirigami
 import org.kde.kquickcontrolsaddons as KQuickControlsAddons
@@ -13,6 +15,9 @@ import "../code/boottime.js" as BootTime
 
 PlasmoidItem {
   id: root
+
+  readonly property int maxBootRetries: 5
+  readonly property int maxServiceRetries: 3
 
   // Latest report from BootTime.computeReport(), or null before the first read.
   property var report: null
@@ -28,14 +33,16 @@ PlasmoidItem {
   property bool servicesLoading: false
   // True while "Copy Boot Report" reads the system details and unit timings.
   property bool exporting: false
-  // Order of the service chart: 0 (slowest first) or BootTime.SORT_DATE.
+
+  // Reactive projections over persisted configuration (native QML bindings).
   readonly property int sortBy: Plasmoid.configuration.sortBy
-  // The boots in the list, newest first: the running boot and up to four
-  // previous ones (as many as the settings ask for, five at most).
-  readonly property var boots: BootTime.listBoots(BootTime.parseHistory(Plasmoid.configuration.history),
-                                                  report, Plasmoid.configuration.historySize)
+  readonly property int serviceMinMs: Plasmoid.configuration.serviceMinMs
+  readonly property var savedHistory: BootTime.parseHistory(Plasmoid.configuration.history)
   // Service timings saved for the newest boots, keyed by boot ID.
   readonly property var savedServices: BootTime.parseServiceStore(Plasmoid.configuration.serviceHistory)
+  // The boots in the list, newest first: the running boot and up to four
+  // previous ones (as many as the settings ask for, five at most).
+  readonly property var boots: BootTime.listBoots(savedHistory, report, Plasmoid.configuration.historySize)
 
   // Chart colors follow the active Plasma theme: a separate validated set
   // for light and dark backgrounds. All text uses the theme's own colors.
@@ -47,47 +54,68 @@ PlasmoidItem {
   // service names stay readable on a white surface.
   readonly property var stageTextColors: darkTheme ? BootTime.PALETTE_DARK : BootTime.TEXT_PALETTE_LIGHT
 
-  readonly property var stageNames: ({
-    firmware: i18nc("@label boot stage: time spent in the UEFI/BIOS", "Firmware"),
-    loader: i18nc("@label boot stage: time spent in GRUB or systemd-boot", "Bootloader"),
-    kernel: i18nc("@label boot stage", "Kernel"),
-    initrd: i18nc("@label boot stage: the initramfs", "Early boot"),
-    system: i18nc("@label boot stage: services started until the login screen", "System startup"),
-    after: i18nc("@label boot stage: services still starting after the login screen appeared",
-                 "After login screen")
-  })
+  // Stateless, locale-aware presentation helpers passed explicitly to views.
+  QtObject {
+    id: formatter
 
-  function formatBootDate(epoch) {
-    if (!epoch) {
-      return "";
+    readonly property var stageNames: ({
+      firmware: i18nc("@label boot stage: time spent in the UEFI/BIOS", "Firmware"),
+      loader: i18nc("@label boot stage: time spent in GRUB or systemd-boot", "Bootloader"),
+      kernel: i18nc("@label boot stage", "Kernel"),
+      initrd: i18nc("@label boot stage: the initramfs", "Early boot"),
+      system: i18nc("@label boot stage: services started until the login screen", "System startup"),
+      after: i18nc("@label boot stage: services still starting after the login screen appeared",
+                   "After login screen")
+    })
+
+    function formatBootDate(epoch) {
+      if (!epoch) {
+        return "";
+      }
+      return Qt.formatDateTime(new Date(epoch * 1000), Qt.locale().dateTimeFormat(Locale.ShortFormat));
     }
-    return Qt.formatDateTime(new Date(epoch * 1000), Qt.locale().dateTimeFormat(Locale.ShortFormat));
-  }
 
-  // Screen readers get every stage as text, since the bars are only shapes.
-  function accessibleSummary(parts) {
-    return parts.map(p => i18nc("@info:tooltip stage name and duration", "%1: %2",
-                                stageNames[p.key], seconds(p.ms))).join(", ");
-  }
-
-  function seconds(ms) {
-    return i18nc("@label duration in seconds, short unit", "%1 s",
-                 Number(ms / 1000).toLocaleString(Qt.locale(), "f", 1));
-  }
-
-  // Short durations, e.g. "229 ms" or "1.5 s".
-  function duration(ms) {
-    if (ms < 1000) {
-      return i18nc("@label duration in milliseconds, short unit", "%1 ms", Math.round(ms).toLocaleString(Qt.locale(), "f", 0));
+    // Screen readers get every stage as text, since the bars are only shapes.
+    function accessibleSummary(parts) {
+      return parts.map(p => i18nc("@info:tooltip stage name and duration", "%1: %2",
+                                  stageNames[p.key], seconds(p.ms))).join(", ");
     }
-    return seconds(ms);
+
+    function seconds(ms) {
+      return i18nc("@label duration in seconds, short unit", "%1 s",
+                   Number(ms / 1000).toLocaleString(Qt.locale(), "f", 1));
+    }
+
+    // Short durations, e.g. "229 ms" or "1.5 s".
+    function duration(ms) {
+      if (ms < 1000) {
+        return i18nc("@label duration in milliseconds, short unit", "%1 ms",
+                     Math.round(ms).toLocaleString(Qt.locale(), "f", 0));
+      }
+      return seconds(ms);
+    }
+  }
+
+  // Thin persistence actions: write configuration only when serialized data changed.
+  function persistHistory(next, current) {
+    const text = JSON.stringify(next);
+    if (text !== JSON.stringify(current)) {
+      Plasmoid.configuration.history = text;
+    }
+  }
+
+  function persistServiceStore(next, current) {
+    const text = JSON.stringify(next);
+    if (text !== JSON.stringify(current)) {
+      Plasmoid.configuration.serviceHistory = text;
+    }
   }
 
   function refresh() {
     executable.connectSource(BootTime.COMMAND);
   }
 
-  // Called by the current boot's detail page.
+  // Called when the current boot's detail page opens.
   function requestServices() {
     servicesRequested = true;
     refreshServices();
@@ -104,7 +132,7 @@ PlasmoidItem {
     const next = BootTime.parseServices(stdout);
     servicesFailed = exitCode !== 0 || !next.ok;
     if (servicesFailed) {
-      if (servicesRetries++ < 3) {
+      if (servicesRetries++ < maxServiceRetries) {
         servicesRetryTimer.start();
       }
       return;
@@ -112,26 +140,9 @@ PlasmoidItem {
     servicesRetries = 0;
     servicesFailed = false;
     services = next;
-    if (report && report.ok && report.bootId) {
-      saveServices(report.bootId, next);
-    }
+    const currentServices = savedServices;
+    persistServiceStore(BootTime.recordBootServices(savedHistory, currentServices, report, next), currentServices);
   }
-
-  // Saves the running boot's service timings, keeping the newest five boots.
-  function saveServices(bootId, parsed) {
-    if (!bootId || !parsed || !parsed.ok || !report || !report.ok || !report.finished) {
-      return;
-    }
-    const history = BootTime.parseHistory(Plasmoid.configuration.history);
-    const merged = BootTime.mergeHistory(history, BootTime.historyEntry(report), BootTime.MAX_HISTORY);
-    const stored = BootTime.parseServiceStore(Plasmoid.configuration.serviceHistory);
-    const next = BootTime.mergeServiceStore(stored, merged, bootId, parsed, BootTime.MAX_SERVICES_BOOTS);
-    const text = JSON.stringify(next);
-    if (text !== JSON.stringify(stored)) {
-      Plasmoid.configuration.serviceHistory = text;
-    }
-  }
-
 
   // Builds the boot report (Markdown with the data as CSV) and puts it on the
   // clipboard. Reads fresh unit timings, so it works with the waterfall off.
@@ -143,15 +154,15 @@ PlasmoidItem {
     executable.connectSource(BootTime.EXPORT_COMMAND);
   }
 
-  function handleExportOutput(stdout) {
+  function handleExportOutput(stdout, currentReport, currentHistory) {
     exporting = false;
     const markdown = BootTime.buildReport({
       version: Plasmoid.metaData.version,
       now: Math.floor(Date.now() / 1000),
       tzOffset: epoch => -new Date(epoch * 1000).getTimezoneOffset(),
       info: BootTime.parseReportInfo(stdout),
-      report: report,
-      history: BootTime.parseHistory(Plasmoid.configuration.history),
+      report: currentReport,
+      history: currentHistory,
       services: BootTime.parseServices(stdout)
     });
     clipboard.content = markdown;
@@ -163,33 +174,27 @@ PlasmoidItem {
     failed = exitCode !== 0 || !next.ok;
     if (failed) {
       // systemd may not answer yet right after login; try a few more times.
-      if (retries++ < 5) {
+      if (retries++ < maxBootRetries) {
         retryTimer.start();
       }
       return;
     }
+    retries = 0;
     report = next;
     if (!next.finished) {
       retryTimer.start();
       return;
     }
-    if (next.bootId) {
-      const saved = BootTime.parseHistory(Plasmoid.configuration.history);
-      const merged = BootTime.mergeHistory(saved, BootTime.historyEntry(next), BootTime.MAX_HISTORY);
-      if (JSON.stringify(merged) !== JSON.stringify(saved)) {
-        Plasmoid.configuration.history = JSON.stringify(merged);
-      }
-      const stored = BootTime.parseServiceStore(Plasmoid.configuration.serviceHistory);
-      const kept = BootTime.pruneServiceStore(stored, merged, BootTime.MAX_SERVICES_BOOTS);
-      if (JSON.stringify(kept) !== JSON.stringify(stored)) {
-        Plasmoid.configuration.serviceHistory = JSON.stringify(kept);
-      }
-      // A shell restart in the same boot finds its timings already saved.
-      if (!services && kept[next.bootId]) {
-        services = kept[next.bootId];
-        servicesFailed = false;
-        servicesRetries = 0;
-      }
+    const currentHistory = savedHistory;
+    const currentServices = savedServices;
+    const synced = BootTime.syncBootStores(currentHistory, currentServices, next);
+    persistHistory(synced.history, currentHistory);
+    persistServiceStore(synced.serviceStore, currentServices);
+    // A shell restart in the same boot finds its timings already saved.
+    if (!services && synced.cachedServices) {
+      services = synced.cachedServices;
+      servicesFailed = false;
+      servicesRetries = 0;
     }
     // Read and save the running boot's timings even if its details are never
     // opened, so every boot in the list keeps its information.
@@ -209,7 +214,7 @@ PlasmoidItem {
         root.servicesLoading = false;
         root.handleServicesOutput(data["exit code"], data["stdout"]);
       } else if (sourceName === BootTime.EXPORT_COMMAND) {
-        root.handleExportOutput(data["stdout"]);
+        root.handleExportOutput(data["stdout"], root.report, root.savedHistory);
       } else {
         root.handleOutput(data["exit code"], data["stdout"]);
       }
@@ -261,9 +266,11 @@ PlasmoidItem {
       return failed ? i18n("Boot times are not available") : i18n("Reading boot times…");
     }
     if (report.loginMs !== null) {
-      return i18n("Login screen after %1", seconds(report.loginMs));
+      return i18n("Login screen after %1", formatter.seconds(report.loginMs));
     }
-    return report.totalMs !== null ? i18n("Started in %1", seconds(report.totalMs)) : i18n("Still starting up…");
+    return report.totalMs !== null
+      ? i18n("Started in %1", formatter.seconds(report.totalMs))
+      : i18n("Still starting up…");
   }
 
   readonly property bool inPanel: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
@@ -272,6 +279,26 @@ PlasmoidItem {
   // On the desktop (or in its own window) the chart is always shown; in a panel
   // a short label is shown and the chart opens in the popup.
   preferredRepresentation: inPanel ? compactRepresentation : fullRepresentation
-  compactRepresentation: CompactView {}
-  fullRepresentation: FullView {}
+  compactRepresentation: CompactView {
+    report: root.report
+    format: formatter
+    accessibleName: root.toolTipMainText
+    accessibleDescription: root.toolTipSubText
+    onToggled: root.expanded = !root.expanded
+  }
+  fullRepresentation: FullView {
+    boots: root.boots
+    report: root.report
+    failed: root.failed
+    services: root.services
+    servicesFailed: root.servicesFailed
+    savedServices: root.savedServices
+    sortBy: root.sortBy
+    serviceMinMs: root.serviceMinMs
+    stageColors: root.stageColors
+    stageTextColors: root.stageTextColors
+    expanded: root.expanded
+    format: formatter
+    onServicesRequested: root.requestServices()
+  }
 }

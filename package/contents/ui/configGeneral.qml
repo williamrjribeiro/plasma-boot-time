@@ -8,6 +8,8 @@ import org.kde.kcmutils as KCM
 import org.kde.kirigami as Kirigami
 
 KCM.SimpleKCM {
+  id: page
+
   property alias cfg_historySize: historySize.value
   property alias cfg_sortBy: sortBy.currentIndex
   property alias cfg_serviceMinMs: serviceMinMs.value
@@ -27,10 +29,10 @@ KCM.SimpleKCM {
     QQC2.Button {
       icon.name: "edit-clear-history"
       text: i18nc("@action:button", "Clear History")
-      enabled: hasSavedData
+      enabled: page.hasSavedData
       onClicked: {
-        cfg_history = "[]";
-        cfg_serviceHistory = "{}";
+        page.cfg_history = "[]";
+        page.cfg_serviceHistory = "{}";
       }
     }
 

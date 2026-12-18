@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 William R. J. Ribeiro
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
@@ -14,7 +16,26 @@ import org.kde.plasma.components as PlasmaComponents
 PlasmaComponents.StackView {
   id: stack
 
-  readonly property Item listPage: BootList {
+  property var boots: []
+  property var report: null
+  property bool failed: false
+  property var services: null
+  property bool servicesFailed: false
+  property var savedServices: ({})
+  property int sortBy: 0
+  property int serviceMinMs: 0
+  property var stageColors: []
+  property var stageTextColors: []
+  property bool expanded: false
+  property var format: null
+  signal servicesRequested()
+
+  readonly property BootList listPage: BootList {
+    boots: stack.boots
+    liveReport: stack.report
+    failed: stack.failed
+    stageColors: stack.stageColors
+    format: stack.format
     onOpened: bootId => stack.push(detailPage, { bootId: bootId })
   }
   // Slide distance and direction: detail pages come in from the right, or
@@ -36,6 +57,13 @@ PlasmaComponents.StackView {
   clip: true
   initialItem: listPage
 
+  // A panel popup opens on the list again next time.
+  onExpandedChanged: {
+    if (!expanded && stack.depth > 1) {
+      stack.pop(null, QQC2.StackView.Immediate);
+    }
+  }
+
   pushEnter: Transition {
     NumberAnimation { property: "x"; from: stack.enterX; to: 0; duration: stack.slideDuration; easing.type: Easing.OutCubic }
   }
@@ -56,20 +84,21 @@ PlasmaComponents.StackView {
 
     BootDetail {
       inset: stack.listPage.inset
+      boots: stack.boots
+      liveReport: stack.report
+      liveServices: stack.services
+      savedServices: stack.savedServices
+      servicesFailed: stack.servicesFailed
+      sortBy: stack.sortBy
+      serviceMinMs: stack.serviceMinMs
+      stageColors: stack.stageColors
+      stageTextColors: stack.stageTextColors
+      format: stack.format
+      onServicesRequested: stack.servicesRequested()
       onBack: {
         if (stack.depth > 1 && !stack.busy) {
           stack.pop();
         }
-      }
-    }
-  }
-
-  // A panel popup opens on the list again next time.
-  Connections {
-    target: root
-    function onExpandedChanged() {
-      if (!root.expanded && stack.depth > 1) {
-        stack.pop(null, QQC2.StackView.Immediate);
       }
     }
   }
