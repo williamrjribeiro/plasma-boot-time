@@ -98,7 +98,6 @@ function computeReport(kv) {
         // Stage boundaries counted from the moment the kernel started, in ms.
         // The service waterfall uses the same clock.
         marks: {
-            initrd: initrdTs > 0 ? usToMs(initrdTs) : null,
             userspace: usToMs(userspace),
             login: hasDm ? usToMs(dmTs) : null,
             finish: finishTs > 0 ? usToMs(finishTs) : null
@@ -133,12 +132,6 @@ function stageColor(colors, key) {
     return slot >= 0 && colors ? colors[slot] : undefined;
 }
 
-// The boot stage a service belongs to, from the moment it started (on the
-// chart's clock, milliseconds since the kernel started). Units that started
-// before systemd's main system takes over ran in the initramfs (Early boot).
-// Units that started after the login screen are "after"; without a login
-// screen, everything in the main system counts as "system". Two units that
-// start at the same moment always get the same stage.
 // Rows for the boot stages shown above the services, in boot order and on
 // the waterfall's clock (milliseconds from the kernel start, so firmware and
 // bootloader are negative). "After login screen" is not a row: the services
@@ -162,6 +155,12 @@ function stageRows(report) {
     return out;
 }
 
+// The boot stage a service belongs to, from the moment it started (on the
+// chart's clock, milliseconds since the kernel started). Units that started
+// before systemd's main system takes over ran in the initramfs (Early boot).
+// Units that started after the login screen are "after"; without a login
+// screen, everything in the main system counts as "system". Two units that
+// start at the same moment always get the same stage.
 function unitStage(startMs, report) {
     var marks = report && report.marks;
     if (!marks) {
@@ -182,9 +181,8 @@ function entryLoginMs(entry) {
     return entry.loginMs !== null && entry.loginMs !== undefined ? entry.loginMs : sumMs(entrySegments(entry));
 }
 
-// The "Sort services by" setting: by duration (slowest first) or by date
-// (in the order they started).
-var SORT_DURATION = 0;
+// The "Sort services by" setting: 0 sorts by duration (slowest first),
+// SORT_DATE by the order the services started.
 var SORT_DATE = 1;
 
 // Boots shown in the list. The list is always newest first.
@@ -292,9 +290,8 @@ function reportFromEntry(entry) {
         loginMs: hasLogin ? entry.loginMs : null,
         totalMs: total,
         marks: {
-            // Kernel start to initrd, then initrd to userspace (the kernel and
-            // initrd stages), so saved boots classify services like live ones.
-            initrd: segs[2].ms,
+            // Kernel start to userspace (the kernel and initrd stages), so
+            // saved boots classify services like live ones.
             userspace: segs[2].ms + segs[3].ms,
             login: hasLogin ? entry.loginMs - beforeKernel : null,
             finish: total - beforeKernel
@@ -517,7 +514,7 @@ function unitLabel(name) {
 // the order they started.
 //   opts.endMs  - right edge of the chart: the login screen or startup finished
 //   opts.minMs  - hide units shorter than this, unless they are on the critical chain
-//   opts.sortBy - SORT_DURATION (default) or SORT_DATE
+//   opts.sortBy - 0 (default, slowest first) or SORT_DATE
 // Returns [{ name, label, startMs, endMs, ms, critical, clipped }], where
 // clipped means the unit was still starting at the right edge of the chart.
 function buildWaterfall(parsed, opts) {

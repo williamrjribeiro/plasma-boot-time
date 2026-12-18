@@ -12,9 +12,9 @@ const names = ["COMMAND", "STAGES", "PALETTE_LIGHT", "PALETTE_DARK", "TEXT_PALET
     "SERVICES_COMMAND", "parseServices", "buildWaterfall", "axisTicks", "unitLabel",
     "compactServices", "parseServiceStore", "pruneServiceStore", "mergeServiceStore", "reportFromEntry",
     "MAX_SERVICES_BOOTS",
-    "slowestFirst", "entryLoginMs", "entryTotalMs", "SORT_DURATION", "SORT_DATE", "MAX_LIST", "listBoots",
+    "slowestFirst", "entryLoginMs", "entryTotalMs", "SORT_DATE", "MAX_LIST", "listBoots",
     "stageColor", "unitStage", "stageRows",
-    "REPORT_FORMAT", "INFO_COMMAND", "EXPORT_COMMAND", "parseReportInfo", "isoTime", "journalBootId", "csvField",
+    "REPORT_FORMAT", "EXPORT_COMMAND", "parseReportInfo", "isoTime", "journalBootId", "csvField",
     "markdownTable", "wrapText", "buildReport"];
 const BT = new Function(`${source}\nreturn { ${names.join(", ")} };`)();
 
@@ -143,7 +143,6 @@ test("unit stage: early boot before userspace, after login screen after it, else
     assert.equal(BT.unitStage(report.marks.finish + 500, report), "after");
     // Archived boots know the same boundaries as the live boot.
     const archived = BT.reportFromEntry(BT.historyEntry(report));
-    assert.equal(archived.marks.initrd, report.marks.initrd);
     assert.equal(archived.marks.userspace, report.marks.userspace);
     assert.equal(BT.unitStage(1000, archived), "initrd");
     assert.equal(BT.unitStage(3000, archived), "system");
@@ -311,7 +310,7 @@ test("unit labels drop .service and decode systemd escapes", () => {
 
 test("report marks use the kernel clock", () => {
     const marks = BT.computeReport(BT.parseKeyValues(SAMPLE)).marks;
-    assert.deepEqual(marks, { initrd: 950, userspace: 2266, login: 4212, finish: 8357 });
+    assert.deepEqual(marks, { userspace: 2266, login: 4212, finish: 8357 });
 });
 
 test("the services command only reads data", () => {
@@ -333,7 +332,7 @@ test("saved services: compaction keeps exactly what the waterfall can draw", () 
     assert.ok(compact.units.every((u) => !/\.(target|slice|scope)$/.test(u.name)));
     assert.ok(compact.units.every((u) => !u.name.endsWith(".device") || compact.chain.includes(u.name)));
     // The saved copy draws the same chart as the full output, for every setting.
-    for (const sortBy of [BT.SORT_DURATION, BT.SORT_DATE]) {
+    for (const sortBy of [0, BT.SORT_DATE]) {
         for (const [endMs, minMs] of [[SAMPLE_BOOT.marks.login, 150], [SAMPLE_BOOT.marks.login, 0],
             [SAMPLE_BOOT.marks.finish, 150]]) {
             assert.deepEqual(BT.buildWaterfall(compact, { endMs, minMs, sortBy }),

@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: 2026 William R. J. Ribeiro
 
 import QtQuick
-import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.kquickcontrolsaddons as KQuickControlsAddons
 import org.kde.notification
@@ -29,7 +28,7 @@ PlasmoidItem {
   property bool servicesLoading: false
   // True while "Copy Boot Report" reads the system details and unit timings.
   property bool exporting: false
-  // Order of the service chart: BootTime.SORT_DURATION or BootTime.SORT_DATE.
+  // Order of the service chart: 0 (slowest first) or BootTime.SORT_DATE.
   readonly property int sortBy: Plasmoid.configuration.sortBy
   // The boots in the list, newest first: the running boot and up to four
   // previous ones (as many as the settings ask for, five at most).

@@ -12,9 +12,9 @@ import "../code/boottime.js" as BootTime
 
 // The list page: up to five boots, newest first. The newest is shown at full
 // size; older ones as one thin bar each, all on one scale so their lengths
-// compare. Every bar shows all stages of its boot, slowest first, with the
-// same segments and colors as the detail page. Choosing a boot opens its
-// detail page.
+// compare. Every bar shows the stages up to the login screen, slowest first,
+// with the same segments and colors as the detail page. Choosing a boot opens
+// its detail page.
 ColumnLayout {
   id: list
 

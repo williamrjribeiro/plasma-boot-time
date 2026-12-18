@@ -38,7 +38,7 @@ The details page shows one boot at full size, with the stages up to the login sc
 |---|---|
 | ![The details of a previous boot](docs/screenshot-detail-previous.png) | ![The details of the current boot in Brazilian Portuguese](docs/screenshot-detail-pt_BR.png) |
 
-Service start times are read once startup has finished and saved for your **last five boots**, so the details of earlier boots still show them. Boots saved before the widget kept service timings have no chart; their details say so and still show every stage.
+Service start times are read once startup has finished and saved for your **last five boots**, so the details of earlier boots still show them. Boots saved before the widget kept service timings have no chart; their details say so and still show their stages.
 
 ### Service start times
 

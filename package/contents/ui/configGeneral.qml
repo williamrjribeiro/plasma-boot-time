@@ -46,7 +46,7 @@ KCM.SimpleKCM {
       wrapMode: Text.WordWrap
     }
 
-    // Order matches BootTime.SORT_DURATION (0) and BootTime.SORT_DATE (1).
+    // Order: 0 = duration (slowest first); 1 = date (the order they started).
     QQC2.ComboBox {
       id: sortBy
       Kirigami.FormData.label: i18nc("@label:listbox", "Sort by:")
