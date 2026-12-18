@@ -6,9 +6,9 @@
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: Boot Time 0.8.0\n"
+"Project-Id-Version: Boot Time 0.9.0\n"
 "Report-Msgid-Bugs-To: https://github.com/williamrjribeiro/plasma-boot-time/issues\n"
-"POT-Creation-Date: 2026-12-18 12:35+0000\n"
+"POT-Creation-Date: 2026-12-18 12:53+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -141,21 +141,6 @@ msgstr ""
 #: contents/ui/configGeneral.qml
 msgctxt "@item:inlistbox sort services by"
 msgid "Date, in the order they started"
-msgstr ""
-
-#: contents/ui/configGeneral.qml
-msgctxt "@label:listbox"
-msgid "Time span:"
-msgstr ""
-
-#: contents/ui/configGeneral.qml
-msgctxt "@item:inlistbox time span of the service chart"
-msgid "Until the login screen"
-msgstr ""
-
-#: contents/ui/configGeneral.qml
-msgctxt "@item:inlistbox time span of the service chart"
-msgid "Until all services finished"
 msgstr ""
 
 #: contents/ui/configGeneral.qml

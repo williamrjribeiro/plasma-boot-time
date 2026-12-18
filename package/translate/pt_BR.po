@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Boot Time 0.1.0\n"
 "Report-Msgid-Bugs-To: https://github.com/williamrjribeiro/plasma-boot-time/issues\n"
-"POT-Creation-Date: 2026-12-18 12:35+0000\n"
+"POT-Creation-Date: 2026-12-18 12:53+0000\n"
 "PO-Revision-Date: 2026-12-17 14:00+0000\n"
 "Last-Translator: Boot Time contributors\n"
 "Language-Team: Portuguese (Brazil)\n"
@@ -142,21 +142,6 @@ msgstr "Duração, os mais lentos primeiro"
 msgctxt "@item:inlistbox sort services by"
 msgid "Date, in the order they started"
 msgstr "Data, na ordem em que começaram"
-
-#: contents/ui/configGeneral.qml
-msgctxt "@label:listbox"
-msgid "Time span:"
-msgstr "Período:"
-
-#: contents/ui/configGeneral.qml
-msgctxt "@item:inlistbox time span of the service chart"
-msgid "Until the login screen"
-msgstr "Até a tela de login"
-
-#: contents/ui/configGeneral.qml
-msgctxt "@item:inlistbox time span of the service chart"
-msgid "Until all services finished"
-msgstr "Até todos os serviços terminarem"
 
 #: contents/ui/configGeneral.qml
 msgctxt "@label:spinbox"

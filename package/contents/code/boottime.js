@@ -139,9 +139,11 @@ function stageColor(colors, key) {
 // Units that started after the login screen are "after"; without a login
 // screen, everything in the main system counts as "system". Two units that
 // start at the same moment always get the same stage.
-// Rows for the boot stages themselves, in boot order and on the waterfall's
-// clock (milliseconds from the kernel start, so firmware and bootloader are
-// negative). Stages that did not happen (0 ms) are left out. Each row:
+// Rows for the boot stages shown above the services, in boot order and on
+// the waterfall's clock (milliseconds from the kernel start, so firmware and
+// bootloader are negative). "After login screen" is not a row: the services
+// still starting then show that time by crossing the login marker or starting
+// to its right. Stages that did not happen (0 ms) are left out. Each row:
 // { key, startMs, endMs, ms, slot }.
 function stageRows(report) {
     var out = [];
@@ -152,7 +154,7 @@ function stageRows(report) {
     var at = 0;
     for (var i = 0; i < STAGES.length; i++) {
         var ms = report.segments[i].ms || 0;
-        if (ms > 0) {
+        if (ms > 0 && STAGES[i] !== "after") {
             out.push({ key: STAGES[i], startMs: at - offset, endMs: at + ms - offset, ms: ms, slot: i });
         }
         at += ms;

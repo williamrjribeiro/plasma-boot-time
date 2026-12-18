@@ -13,11 +13,13 @@ import "../code/boottime.js" as BootTime
 // When each boot stage and service started and how long it took, as a
 // waterfall like the Network tab of browser developer tools: one row per
 // item, its name on the left, its duration on the right and a bar on a shared
-// time axis in between. The boot stages come first (Firmware through After
-// login screen), then the services (slowest first, or in start order). Bars
-// that overlap on the time axis ran in parallel. Shown on a boot's detail
-// page, with the live timings for the running boot or the saved ones for an
-// earlier boot.
+// time axis in between. The boot stages come first (Firmware through System
+// startup, up to the login screen), then the services across the whole boot
+// (slowest first, or in start order). Bars that overlap on the time axis ran
+// in parallel. A vertical line marks the login screen: service bars crossing
+// it were still starting at login, and bars starting to its right began after
+// login. Shown on a boot's detail page, with the live timings for the running
+// boot or the saved ones for an earlier boot.
 // Bars never use a stage color: services on the critical path (the chain that
 // set when the boot target was reached) have solid text-colored bars and bold
 // names, while the rest have faded bars. Stage colors are for service names.
@@ -31,21 +33,17 @@ ColumnLayout {
                                   && report.marks.login !== undefined
   // Stages a service can start in, for the colored-name legend.
   readonly property var unitStages: hasLogin ? ["initrd", "system", "after"] : ["initrd", "system"]
-  readonly property bool untilLogin: Plasmoid.configuration.serviceRange === 0
-                                     && report !== null && report.marks.login !== null
-  // The chosen time span limits the service rows. The axis and the boot stage
-  // rows always cover the whole boot, so every stage (including After login
-  // screen) is listed in both time spans.
-  readonly property real serviceEndMs: !report ? 0
-    : untilLogin ? report.marks.login
-    : (report.marks.finish || report.marks.login || 0)
+  // The axis covers the whole boot, from power on to startup finished, so
+  // every service bar runs its full length. Bars that finish after the login
+  // screen cross its marker; bars that start after it begin to its right.
   readonly property real axisEndMs: !report ? 0
-    : (report.marks.finish || report.marks.login || serviceEndMs)
-  readonly property var rows: services && serviceEndMs > 0
-    ? BootTime.buildWaterfall(services, { endMs: serviceEndMs, minMs: Plasmoid.configuration.serviceMinMs,
+    : (report.marks.finish || report.marks.login || 0)
+  readonly property var rows: services && axisEndMs > 0
+    ? BootTime.buildWaterfall(services, { endMs: axisEndMs, minMs: Plasmoid.configuration.serviceMinMs,
                                        sortBy: root.sortBy })
     : []
-  // One row per boot stage, in boot order, above the service rows.
+  // One row per boot stage before the login screen, in boot order, above the
+  // service rows. After login screen is shown by the service bars instead.
   readonly property var stages: report ? BootTime.stageRows(report) : []
   readonly property bool loaded: services !== null && stages.length > 0
   // Times on the axis count from power on, like the headline. Monotonic
@@ -362,8 +360,8 @@ ColumnLayout {
         }
       }
 
-      // Login screen marker: the edge where "Until the login screen" cuts
-      // service rows, and the start of the After login screen stage.
+      // Login screen marker: services crossing it were still starting when
+      // the login screen appeared; services starting to its right began later.
       Rectangle {
         visible: chart.showLoginMarker
         x: Math.round(chart.xOf(chart.loginMs))

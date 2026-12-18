@@ -10,7 +10,6 @@ import org.kde.kirigami as Kirigami
 KCM.SimpleKCM {
   property alias cfg_historySize: historySize.value
   property alias cfg_sortBy: sortBy.currentIndex
-  property alias cfg_serviceRange: serviceRange.currentIndex
   property alias cfg_serviceMinMs: serviceMinMs.value
   property string cfg_history
   property string cfg_serviceHistory
@@ -54,15 +53,6 @@ KCM.SimpleKCM {
       model: [
         i18nc("@item:inlistbox sort services by", "Duration, slowest first"),
         i18nc("@item:inlistbox sort services by", "Date, in the order they started")
-      ]
-    }
-
-    QQC2.ComboBox {
-      id: serviceRange
-      Kirigami.FormData.label: i18nc("@label:listbox", "Time span:")
-      model: [
-        i18nc("@item:inlistbox time span of the service chart", "Until the login screen"),
-        i18nc("@item:inlistbox time span of the service chart", "Until all services finished")
       ]
     }
 

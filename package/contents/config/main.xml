@@ -18,13 +18,7 @@
       <min>0</min>
       <max>1</max>
     </entry>
-    <!-- Waterfall time span. 0: until the login screen, 1: until all services finished. -->
-    <entry name="serviceRange" type="Int">
-      <default>0</default>
-      <min>0</min>
-      <max>1</max>
-    </entry>
-    <!-- Services faster than this are hidden, unless they held up the boot. -->
+    <!-- Services faster than this are hidden unless they are on the critical path. -->
     <entry name="serviceMinMs" type="Int">
       <default>150</default>
       <min>0</min>

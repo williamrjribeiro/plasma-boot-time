@@ -155,11 +155,12 @@ test("unit stage: early boot before userspace, after login screen after it, else
     assert.equal(BT.unitStage(1000, null), null);
 });
 
-test("stage rows: every recorded stage in boot order, on the chart clock", () => {
+test("stage rows: recorded stages before the login screen, on the chart clock", () => {
     const report = BT.computeReport(BT.parseKeyValues(SAMPLE));
     const rows = BT.stageRows(report);
-    assert.deepEqual(rows.map((r) => r.key), BT.STAGES);
-    assert.deepEqual(rows.map((r) => r.ms), [3735, 958, 950, 1316, 1946, 4145]);
+    // After login screen is not a stage row; services show that time.
+    assert.deepEqual(rows.map((r) => r.key), ["firmware", "loader", "kernel", "initrd", "system"]);
+    assert.deepEqual(rows.map((r) => r.ms), [3735, 958, 950, 1316, 1946]);
     // Starts count from power on, shifted to the chart's kernel clock.
     const offset = 3735 + 958;
     assert.equal(rows[0].startMs + offset, 0);
@@ -171,13 +172,17 @@ test("stage rows: every recorded stage in boot order, on the chart clock", () =>
             assert.equal(r.startMs, rows[i - 1].endMs, "stages follow each other");
         }
     });
-    assert.equal(Math.round(rows[rows.length - 1].endMs), report.marks.finish);
+    assert.equal(Math.round(rows[rows.length - 1].endMs), report.marks.login);
     // Archived boots give the same rows.
     assert.deepEqual(BT.stageRows(BT.reportFromEntry(BT.historyEntry(report))), rows);
+    // Without a login screen the last stage ends when startup finished
+    // (within the 1 ms that rounding each stage can add up to).
+    const noLogin = BT.computeReport(BT.parseKeyValues(SAMPLE.replace(/^DM.*$/gm, "")));
+    assert.ok(Math.abs(Math.round(BT.stageRows(noLogin).pop().endMs) - noLogin.marks.finish) <= 1);
     // Stages that did not happen are left out.
     const noInitrd = BT.computeReport(BT.parseKeyValues(
         SAMPLE.replace(/^InitRDTimestampMonotonic=.*$/m, "InitRDTimestampMonotonic=0")));
-    assert.deepEqual(BT.stageRows(noInitrd).map((r) => r.key), ["firmware", "loader", "kernel", "system", "after"]);
+    assert.deepEqual(BT.stageRows(noInitrd).map((r) => r.key), ["firmware", "loader", "kernel", "system"]);
     assert.deepEqual(BT.stageRows(null), []);
     assert.deepEqual(BT.stageRows({ ok: false }), []);
 });
