@@ -76,7 +76,7 @@ ColumnLayout {
           Layout.preferredWidth: Kirigami.Units.gridUnit * 0.6
           Layout.preferredHeight: Kirigami.Units.gridUnit * 0.6
           radius: 2
-          color: root.stageColors[modelData.slot]
+          color: BootTime.stageColor(root.stageColors, modelData.key)
         }
         PlasmaComponents.Label {
           text: i18nc("@label stage name and its duration, e.g. Kernel 0.9 s", "%1 %2",

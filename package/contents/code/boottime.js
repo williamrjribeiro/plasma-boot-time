@@ -120,6 +120,15 @@ function slowestFirst(parts) {
     });
 }
 
+// The color for a stage, looked up by its key in a light or dark palette.
+// Every bar and legend uses this instead of the part's position, so a stage
+// has the same color in the list and in the details, whatever is shown or
+// however the parts are ordered.
+function stageColor(colors, key) {
+    var slot = STAGES.indexOf(key);
+    return slot >= 0 && colors ? colors[slot] : undefined;
+}
+
 // Time to the login screen of a history entry, or its whole startup when
 // there was no login screen.
 function entryLoginMs(entry) {
@@ -202,16 +211,6 @@ function entrySegments(entry) {
     var segs = [];
     for (var i = 0; i < STAGES.length; i++) {
         segs.push({ key: STAGES[i], ms: entry.ms[i] || 0 });
-    }
-    return segs;
-}
-
-// History rows chart the time to the login screen, so the "after login screen"
-// stage is left out when the boot had a login screen.
-function loginSegments(entry) {
-    var segs = entrySegments(entry);
-    if (entry.loginMs !== null && entry.loginMs !== undefined) {
-        segs[STAGES.indexOf("after")].ms = 0;
     }
     return segs;
 }

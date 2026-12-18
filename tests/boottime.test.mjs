@@ -8,11 +8,12 @@ import { readFileSync, writeFileSync } from "node:fs";
 const source = readFileSync(new URL("../package/contents/code/boottime.js", import.meta.url), "utf8")
     .replace(/^\.pragma library\s*$/m, "");
 const names = ["COMMAND", "STAGES", "PALETTE_LIGHT", "PALETTE_DARK", "parseKeyValues", "computeReport",
-    "visibleSegments", "sumMs", "historyEntry", "parseHistory", "mergeHistory", "entrySegments", "loginSegments", "MAX_HISTORY", "isDark",
+    "visibleSegments", "sumMs", "historyEntry", "parseHistory", "mergeHistory", "entrySegments", "MAX_HISTORY", "isDark",
     "SERVICES_COMMAND", "parseServices", "buildWaterfall", "axisTicks", "unitLabel",
     "compactServices", "parseServiceStore", "pruneServiceStore", "mergeServiceStore", "reportFromEntry",
     "MAX_SERVICES_BOOTS",
     "slowestFirst", "entryLoginMs", "entryTotalMs", "SORT_DURATION", "SORT_DATE", "MAX_LIST", "listBoots",
+    "stageColor",
     "REPORT_FORMAT", "INFO_COMMAND", "EXPORT_COMMAND", "parseReportInfo", "isoTime", "journalBootId", "csvField",
     "markdownTable", "wrapText", "buildReport"];
 const BT = new Function(`${source}\nreturn { ${names.join(", ")} };`)();
@@ -105,6 +106,33 @@ test("history parsing ignores broken data", () => {
     assert.deepEqual(BT.entrySegments(round[0]), r.segments);
 });
 
+test("stage colors follow the stage, in any order and in either view", () => {
+    for (const palette of [BT.PALETTE_LIGHT, BT.PALETTE_DARK]) {
+        BT.STAGES.forEach((key, slot) => assert.equal(BT.stageColor(palette, key), palette[slot]));
+        assert.equal(BT.stageColor(palette, "unknown"), undefined);
+        assert.equal(BT.stageColor(null, "kernel"), undefined);
+    }
+    // List and detail draw a boot from the same parts; reordering for the
+    // slowest-first chart never changes which color a stage gets.
+    const entry = { id: "colors", epoch: 1, loginMs: 9000, ms: [3735, 958, 950, 1316, 2041, 4100] };
+    const parts = BT.visibleSegments(BT.entrySegments(entry));
+    const sorted = BT.slowestFirst(parts);
+    assert.deepEqual(sorted.map((p) => p.key).sort(), parts.map((p) => p.key).sort());
+    for (const key of BT.STAGES) {
+        const inOrder = parts.find((p) => p.key === key);
+        const slowest = sorted.find((p) => p.key === key);
+        if (inOrder) {
+            assert.equal(BT.stageColor(BT.PALETTE_DARK, slowest.key), BT.stageColor(BT.PALETTE_DARK, inOrder.key));
+        }
+    }
+    // Same colors whichever stages are visible.
+    const withAfter = BT.visibleSegments(BT.entrySegments(entry));
+    for (const p of withAfter) {
+        assert.equal(BT.stageColor(BT.PALETTE_DARK, p.key),
+            BT.stageColor(BT.PALETTE_DARK, sorted.find((q) => q.key === p.key).key));
+    }
+});
+
 test("theme detection and palette sizes", () => {
     assert.equal(BT.isDark(24 / 255, 27 / 255, 40 / 255), true);
     assert.equal(BT.isDark(1, 1, 1), false);
@@ -116,11 +144,13 @@ test("the command only reads data", () => {
     assert.doesNotMatch(BT.COMMAND, /sudo|pkexec|\brm\b|>\s*\/(?!dev\/null)/);
 });
 
-test("history rows stop at the login screen when there was one", () => {
+test("history entries report time to the login screen and total boot time", () => {
     const withLogin = { id: "a", epoch: 1, loginMs: 15, ms: [1, 2, 3, 4, 5, 6] };
-    assert.equal(BT.sumMs(BT.loginSegments(withLogin)), 15);
+    assert.equal(BT.entryLoginMs(withLogin), 15);
+    assert.equal(BT.entryTotalMs(withLogin), 21);
     const noLogin = { ...withLogin, loginMs: null };
-    assert.equal(BT.sumMs(BT.loginSegments(noLogin)), 21);
+    assert.equal(BT.entryLoginMs(noLogin), 21);
+    assert.equal(BT.entryTotalMs(noLogin), 21);
     assert.ok(BT.MAX_HISTORY >= 30);
 });
 

@@ -16,7 +16,7 @@ The widget opens on a **list of your last boots**, newest first. Click a boot (o
 
 - **The current boot, at full size:** the time to the login screen, from pressing the power button to the moment the login screen started, and one bar split into stages.
 - **Up to four previous boots**, one thin bar each, all on one scale so you can spot when an update made booting slower. Each row shows its date and its time to the login screen.
-- **Every bar lists its slowest stage first.** Each stage keeps its color wherever it sits:
+- **Every bar shows all stages of its boot, slowest stage first, with the same colors in the list and in the details.** Each stage keeps its color wherever it sits:
 
   | Stage | What happens |
   |---|---|

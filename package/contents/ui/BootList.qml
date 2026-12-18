@@ -12,8 +12,9 @@ import "../code/boottime.js" as BootTime
 
 // The list page: up to five boots, newest first. The newest is shown at full
 // size; older ones as one thin bar each, all on one scale so their lengths
-// compare. Every bar lists its slowest stage first. Choosing a boot opens
-// its detail page.
+// compare. Every bar shows all stages of its boot, slowest first, with the
+// same segments and colors as the detail page. Choosing a boot opens its
+// detail page.
 ColumnLayout {
   id: list
 
@@ -23,10 +24,12 @@ ColumnLayout {
   readonly property var latest: root.boots.length > 0 ? root.boots[0] : null
   readonly property var older: root.boots.slice(1)
   readonly property bool latestIsRunning: !!latest && !!root.report && latest.id === root.report.bootId
+  // One scale for the older bars, covering the whole boot (every stage), as
+  // on their detail pages.
   readonly property real olderScale: {
     let max = 0;
     for (const entry of older) {
-      max = Math.max(max, BootTime.sumMs(BootTime.loginSegments(entry)));
+      max = Math.max(max, BootTime.entryTotalMs(entry));
     }
     return max;
   }
@@ -127,7 +130,8 @@ ColumnLayout {
     text: i18nc("@title", "Previous boots")
   }
 
-  // Older boots: one row each, time to the login screen.
+  // Older boots: one row each, all six stages like their detail page. The
+  // number on the right is the time to the login screen.
   Repeater {
     id: olderRepeater
     model: list.older
@@ -137,7 +141,7 @@ ColumnLayout {
 
       required property var modelData
       required property int index
-      readonly property var parts: BootTime.slowestFirst(BootTime.visibleSegments(BootTime.loginSegments(modelData)))
+      readonly property var parts: BootTime.slowestFirst(BootTime.visibleSegments(BootTime.entrySegments(modelData)))
 
       Layout.fillWidth: true
       hoverEnabled: true

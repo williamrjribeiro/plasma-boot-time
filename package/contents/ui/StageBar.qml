@@ -47,7 +47,7 @@ Item {
         width: bar.totalMs > 0 ? row.usableWidth * modelData.ms / bar.totalMs : 0
         height: bar.barHeight
         radius: Math.min(bar.blockRadius, width / 2)
-        color: bar.colors[modelData.slot]
+        color: BootTime.stageColor(bar.colors, modelData.key)
       }
     }
   }

@@ -51,7 +51,7 @@ ColumnLayout {
   readonly property var ticks: BootTime.axisTicks(offsetMs + fromMs, offsetMs + endMs, plotWidth,
                                                   Kirigami.Units.gridUnit * 2.5)
 
-  readonly property color accentColor: root.stageColors[BootTime.STAGES.indexOf("system")]
+  readonly property color accentColor: BootTime.stageColor(root.stageColors, "system")
   readonly property color quietColor: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g,
                                               Kirigami.Theme.textColor.b, 0.35)
   readonly property color lineColor: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g,
