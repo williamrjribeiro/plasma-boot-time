@@ -39,6 +39,21 @@ jobs:
           awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 { f = 1; next } /^## \[/ || /^\[[^]]+\]: / { f = 0 } f' \
             CHANGELOG.md > notes.md
           test -s notes.md
+          sum=$(sha256sum "boot-time-$VERSION.plasmoid" | cut -d' ' -f1)
+          cat >> notes.md <<EOF
+
+          ### Install
+
+          Download \`boot-time-$VERSION.plasmoid\` below, then run:
+
+          \`\`\`sh
+          kpackagetool6 -t Plasma/Applet -i boot-time-$VERSION.plasmoid
+          \`\`\`
+
+          Then right-click the desktop or a panel, choose **Add or Manage Widgets**, and search for **Boot Time**. To update an installed copy, use \`-u\` instead of \`-i\`.
+
+          SHA-256 of \`boot-time-$VERSION.plasmoid\`: \`$sum\`
+          EOF
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
