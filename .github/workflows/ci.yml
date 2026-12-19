@@ -21,8 +21,12 @@ jobs:
       - name: Unit tests
         run: make test
       - name: Translation template is up to date
+        # Compares the set of strings, not the file text: gettext versions
+        # order the extracted strings differently.
         run: |
+          norm() { msgcat --sort-output --no-location --width=400 "$1" | grep -v POT-Creation-Date; }
+          norm package/translate/template.pot > "$RUNNER_TEMP/committed.pot"
           make pot
-          git diff --exit-code package/translate || { echo "::error::Run 'make pot' and commit the result."; exit 1; }
+          norm package/translate/template.pot | diff -u "$RUNNER_TEMP/committed.pot" - || { echo "::error::Run 'make pot' and commit the result."; exit 1; }
       - name: Build the .plasmoid
         run: make package
