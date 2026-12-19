@@ -2,7 +2,7 @@
 PLUGIN_ID := io.github.williamrjribeiro.boottime
 VERSION := $(shell sed -n 's/.*"Version": *"\([^"]*\)".*/\1/p' package/metadata.json)
 
-.PHONY: all test pot translations install uninstall run package clean
+.PHONY: all test pot translations install uninstall run package clean screenshots site-preview
 
 all: test translations
 
@@ -32,6 +32,14 @@ package: test translations
 	rm -f boot-time-$(VERSION).plasmoid
 	cd package && zip -qr ../boot-time-$(VERSION).plasmoid . -x 'translate/*.sh'
 	@echo "Built boot-time-$(VERSION).plasmoid"
+
+# Renders the widget with sample data into site/screenshots/ (see tools/screenshots/README.md).
+screenshots:
+	bun tools/screenshots/shoot.ts
+
+# Full-page screenshots of the website, written to a temp directory.
+site-preview:
+	bun tools/screenshots/page.ts
 
 clean:
 	rm -rf package/contents/locale *.plasmoid
