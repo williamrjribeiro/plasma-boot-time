@@ -2,7 +2,7 @@
 
 All notable changes to Boot Time. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The release workflow publishes the section that matches the tag as the GitHub release notes.
 
-## [1.0.1] - Unreleased
+## [1.0.1] - 2026-12-19
 
 The first public release.
 
