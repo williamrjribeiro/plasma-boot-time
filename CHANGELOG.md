@@ -2,6 +2,16 @@
 
 All notable changes to Boot Time. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The release workflow publishes the section that matches the tag as the GitHub release notes.
 
+## [1.0.1] - Unreleased
+
+### Fixed
+
+- The focus ring around the panel icon has rounded corners on Plasma 6.0 and 6.1 too.
+
+### Changed
+
+- The requirements now say the widget is tested on Plasma 6.8 and does not work on Plasma 5 (Kubuntu 24.04 and older).
+
 ## [1.0.0] - Unreleased
 
 The first public release.
@@ -24,4 +34,5 @@ The first public release.
 - systemd 253 or newer, for the service waterfall
 - UEFI with GRUB or systemd-boot, for the Firmware and Bootloader stages
 
+[1.0.1]: https://github.com/williamrjribeiro/plasma-boot-time/releases/tag/v1.0.1
 [1.0.0]: https://github.com/williamrjribeiro/plasma-boot-time/releases/tag/v1.0.0

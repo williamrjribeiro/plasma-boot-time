@@ -100,7 +100,7 @@ Most services are not on the critical path: they started alongside others and fi
 Download `boot-time-<version>.plasmoid` from the [latest release](https://github.com/williamrjribeiro/plasma-boot-time/releases/latest) and install it:
 
 ```sh
-kpackagetool6 -t Plasma/Applet -i boot-time-1.0.0.plasmoid
+kpackagetool6 -t Plasma/Applet -i boot-time-1.0.1.plasmoid
 ```
 
 Or from source:
