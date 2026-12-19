@@ -5,7 +5,7 @@ Scripts that render the real widget with sample data, and capture the website. R
 | Command | What it does |
 |---|---|
 | `make screenshots` or `bun tools/screenshots/shoot.ts` | Renders every scenario in `fixtures.ts` into `site/screenshots/` (see [Output](#output)), builds `og-image.png`, and re-encodes `docs/screenshot-settings.png` as `settings` |
-| `bun tools/screenshots/shoot.ts detail-slow list-fast` | Renders only the named scenarios |
+| `bun tools/screenshots/shoot.ts detail-slow list-fast` | Renders only the named scenarios. `og-image.png` is rebuilt only when both `list-slow` and `list-fast` are rendered |
 | `bun tools/screenshots/shoot.ts --out DIR` | Writes into `DIR` instead of `site/screenshots/` |
 | `bun tools/screenshots/shoot.ts --keep …` | Keeps the work directory (demo package, fixtures, `plasmawindowed.log`) to debug a failed shot |
 | `make site-preview` or `bun tools/screenshots/page.ts [--out DIR]` | Captures `site/index.html` full page: `desktop-dark.png`, `desktop-light.png`, `mobile-dark.png`. Prints the paths. Default output is a new temp directory |

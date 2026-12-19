@@ -193,10 +193,10 @@ function publish(master: string, outDir: string, name: string, retina: boolean) 
 
 /** 1200x630 card for social media links, built from the slow and fast lists. PNG only: not every crawler reads WebP. */
 function ogImage(outDir: string, work: string) {
-  // Prefer this run's full-color masters over the quantized PNGs in outDir.
-  const source = (name: string) => [join(work, name, "framed.png"), join(outDir, `${name}.png`)].find(existsSync) ?? "";
-  const slow = source("list-slow");
-  const fast = source("list-fast");
+  // Built only from this run's full-color masters, so rendering other scenarios
+  // alone leaves the card as it is.
+  const slow = join(work, "list-slow", "framed.png");
+  const fast = join(work, "list-fast", "framed.png");
   if (!existsSync(slow) || !existsSync(fast)) return;
   const bold = run(["fc-match", "-f", "%{file}", "Fira Sans:bold"]);
   const regular = run(["fc-match", "-f", "%{file}", "Fira Sans"]);
