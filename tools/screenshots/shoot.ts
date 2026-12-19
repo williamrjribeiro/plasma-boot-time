@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Renders the real widget with sample data, offscreen, into site/screenshots/.
+// Renders the real widget with sample data, offscreen, into site/screenshots/
+// as lossless WebP (2x and 1x) with a PNG fallback.
 // Usage: bun tools/screenshots/shoot.ts [--out DIR] [--keep] [SCENARIO...]
 // See tools/screenshots/README.md.
 
@@ -161,17 +162,41 @@ async function shoot(name: string, s: Scenario, work: string, outDir: string) {
   await proc.exited;
   if (!ok) fail(`${name}: no image after ${TIMEOUT_MS / 1000} s; see ${join(dir, "plasmawindowed.log")} (run with --keep)`);
 
-  const out = join(outDir, `${name}.png`);
-  cpSync(raw, out);
-  frame(out);
-  if (has("optipng")) run(["optipng", "-quiet", "-o2", out]);
-  console.log(`${out} ${run(["magick", "identify", "-format", "%wx%h", out])}`);
+  const master = join(dir, "framed.png");
+  cpSync(raw, master);
+  frame(master);
+  publish(master, outDir, name, true);
 }
 
-/** 1200x630 card for social media links, built from the slow and fast lists. */
-function ogImage(outDir: string) {
-  const slow = join(outDir, "list-slow.png");
-  const fast = join(outDir, "list-fast.png");
+// Lossless WebP at maximum effort (quality 100 with lossless means "try hardest").
+const WEBP = ["-strip", "-define", "webp:lossless=true", "-define", "webp:method=6", "-quality", "100"];
+// 256 colors without dithering: on these flat UI colors it looks the same as the
+// full-color image (PSNR about 56 dB) and compresses to less than half.
+const PALETTE = ["-strip", "-dither", "None", "-colors", "256"];
+
+/**
+ * Writes the web files for one image from its full-color master: `<name>.png`
+ * (fallback), `<name>.webp` (25-30% smaller), and for 2x images `<name>-1x.webp`
+ * (half size, for 1x screens). Lossy WebP was tested: larger, and it blurs text.
+ */
+function publish(master: string, outDir: string, name: string, retina: boolean) {
+  const base = join(outDir, name);
+  run(["magick", master, ...PALETTE, `${base}.png`]);
+  if (has("optipng")) run(["optipng", "-quiet", "-o2", `${base}.png`]);
+  run(["magick", `${base}.png`, ...WEBP, `${base}.webp`]);
+  if (retina) run(["magick", master, "-resize", "50%", ...PALETTE, ...WEBP, `${base}-1x.webp`]);
+  const kb = (f: string) => `${Math.round(statSync(f).size / 1024)} KB`;
+  const size = run(["magick", "identify", "-format", "%wx%h", `${base}.png`]);
+  const webp1x = retina ? `, -1x.webp ${kb(`${base}-1x.webp`)}` : "";
+  console.log(`${base}.png ${size}: png ${kb(`${base}.png`)}, webp ${kb(`${base}.webp`)}${webp1x}`);
+}
+
+/** 1200x630 card for social media links, built from the slow and fast lists. PNG only: not every crawler reads WebP. */
+function ogImage(outDir: string, work: string) {
+  // Prefer this run's full-color masters over the quantized PNGs in outDir.
+  const source = (name: string) => [join(work, name, "framed.png"), join(outDir, `${name}.png`)].find(existsSync) ?? "";
+  const slow = source("list-slow");
+  const fast = source("list-fast");
   if (!existsSync(slow) || !existsSync(fast)) return;
   const bold = run(["fc-match", "-f", "%{file}", "Fira Sans:bold"]);
   const regular = run(["fc-match", "-f", "%{file}", "Fira Sans"]);
@@ -186,7 +211,7 @@ function ogImage(outDir: string) {
     "-annotate", "+50+414", "for Garuda and Arch Linux.",
     "-fill", "#e24d8b", "-pointsize", "22", "-annotate", "+50+500", "Slow: 48.6 s",
     "-fill", "#0aac23", "-annotate", "+200+500", "Fast: 6.3 s",
-    "-depth", "8", out]);
+    "-depth", "8", ...PALETTE, out]);
   if (has("optipng")) run(["optipng", "-quiet", "-o2", out]);
   console.log(`${out} 1200x630`);
 }
@@ -215,7 +240,9 @@ async function main() {
     for (const name of names.length ? names : Object.keys(SCENARIOS)) {
       await shoot(name, SCENARIOS[name]!, work, outDir);
     }
-    ogImage(outDir);
+    ogImage(outDir, work);
+    // The settings dialog is a real screenshot, not rendered here; only re-encode it.
+    publish(join(ROOT, "docs/screenshot-settings.png"), outDir, "settings", false);
   } finally {
     if (keep) console.log(`work files kept in ${work}`);
     else rmSync(work, { recursive: true, force: true });

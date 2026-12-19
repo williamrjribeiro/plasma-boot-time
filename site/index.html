@@ -60,7 +60,10 @@
       <a class="btn" href="https://github.com/williamrjribeiro/plasma-boot-time/releases">Release notes</a>
     </div>
     <figure class="hero">
-      <img fetchpriority="high" src="screenshots/list-slow.png" width="305" height="374" decoding="async" alt="The Boot Time widget listing the last five boots, the most recent one slow, each with a bar split into boot stages">
+      <picture>
+        <source type="image/webp" srcset="screenshots/list-slow-1x.webp 305w, screenshots/list-slow.webp 610w" sizes="(min-width: 26rem) 24rem, calc(100vw - 2rem)">
+        <img fetchpriority="high" src="screenshots/list-slow.png" width="305" height="374" decoding="async" alt="The Boot Time widget listing the last five boots, the most recent one slow, each with a bar split into boot stages">
+      </picture>
     </figure>
   </header>
 
@@ -69,11 +72,17 @@
       <h2 id="compare">Slow boot vs fast boot</h2>
       <div class="pair">
         <figure>
-          <img loading="lazy" src="screenshots/detail-slow.png" width="320" height="1024" decoding="async" alt="Boot Time detail view of a slow boot with a service waterfall and a highlighted critical path">
+          <picture>
+            <source type="image/webp" srcset="screenshots/detail-slow-1x.webp 1x, screenshots/detail-slow.webp 2x">
+            <img loading="lazy" src="screenshots/detail-slow.png" width="320" height="1024" decoding="async" alt="Boot Time detail view of a slow boot with a service waterfall and a highlighted critical path">
+          </picture>
           <figcaption>A 48.6 s boot: a 5 s GRUB menu timeout, udev waiting for devices to settle, and NetworkManager-wait-online holding up the login screen for 18 s, all on the critical path.</figcaption>
         </figure>
         <figure>
-          <img loading="lazy" src="screenshots/detail-fast.png" width="320" height="796" decoding="async" alt="Boot Time detail view of a fast boot with a short service waterfall">
+          <picture>
+            <source type="image/webp" srcset="screenshots/detail-fast-1x.webp 1x, screenshots/detail-fast.webp 2x">
+            <img loading="lazy" src="screenshots/detail-fast.png" width="320" height="796" decoding="async" alt="Boot Time detail view of a fast boot with a short service waterfall">
+          </picture>
           <figcaption>A 6.3 s boot on systemd-boot with no menu timeout; nothing waits on the network.</figcaption>
         </figure>
       </div>
@@ -93,11 +102,17 @@
       <h2 id="history">History</h2>
       <div class="pair">
         <figure>
-          <img loading="lazy" src="screenshots/list-regression.png" width="305" height="374" decoding="async" alt="Boot Time list where the newest boot is much longer than the four before it">
+          <picture>
+            <source type="image/webp" srcset="screenshots/list-regression-1x.webp 1x, screenshots/list-regression.webp 2x">
+            <img loading="lazy" src="screenshots/list-regression.png" width="305" height="374" decoding="async" alt="Boot Time list where the newest boot is much longer than the four before it">
+          </picture>
           <figcaption>The current boot took 48.6 s; the four before it took about 6.4 s. An update made booting slower.</figcaption>
         </figure>
         <figure>
-          <img loading="lazy" src="screenshots/list-fast.png" width="304" height="374" decoding="async" alt="Boot Time list after the fix, with the newest boot short again and two slow boots still listed">
+          <picture>
+            <source type="image/webp" srcset="screenshots/list-fast-1x.webp 1x, screenshots/list-fast.webp 2x">
+            <img loading="lazy" src="screenshots/list-fast.png" width="304" height="374" decoding="async" alt="Boot Time list after the fix, with the newest boot short again and two slow boots still listed">
+          </picture>
           <figcaption>After the fix: back to 6.3 s, with the two slow boots still in the list.</figcaption>
         </figure>
       </div>
@@ -107,11 +122,17 @@
       <h2 id="missing">When something is missing</h2>
       <div class="pair">
         <figure>
-          <img loading="lazy" src="screenshots/error-boot.png" width="294" height="283" decoding="async" alt="Boot Time showing a message that systemctl was not found, with a Retry button">
+          <picture>
+            <source type="image/webp" srcset="screenshots/error-boot-1x.webp 1x, screenshots/error-boot.webp 2x">
+            <img loading="lazy" src="screenshots/error-boot.png" width="294" height="283" decoding="async" alt="Boot Time showing a message that systemctl was not found, with a Retry button">
+          </picture>
           <figcaption>systemctl not found: the widget says what to install and offers Retry.</figcaption>
         </figure>
         <figure>
-          <img loading="lazy" src="screenshots/error-services.png" width="320" height="367" decoding="async" alt="Boot Time showing boot stages and a service chart message about needing a newer systemd">
+          <picture>
+            <source type="image/webp" srcset="screenshots/error-services-1x.webp 1x, screenshots/error-services.webp 2x">
+            <img loading="lazy" src="screenshots/error-services.png" width="320" height="367" decoding="async" alt="Boot Time showing boot stages and a service chart message about needing a newer systemd">
+          </picture>
           <figcaption>systemd older than 250: the stages still show; the service chart explains what it needs.</figcaption>
         </figure>
       </div>
@@ -121,11 +142,17 @@
       <h2 id="look">Light theme and settings</h2>
       <div class="pair">
         <figure>
-          <img loading="lazy" src="screenshots/list-light.png" width="304" height="398" decoding="async" alt="The Boot Time widget using a light Plasma theme">
+          <picture>
+            <source type="image/webp" srcset="screenshots/list-light-1x.webp 1x, screenshots/list-light.webp 2x">
+            <img loading="lazy" src="screenshots/list-light.png" width="304" height="398" decoding="async" alt="The Boot Time widget using a light Plasma theme">
+          </picture>
           <figcaption>Follows your Plasma theme, light or dark.</figcaption>
         </figure>
         <figure>
-          <img loading="lazy" src="screenshots/settings.png" width="812" height="655" decoding="async" alt="The Boot Time settings dialog">
+          <picture>
+            <source type="image/webp" srcset="screenshots/settings.webp">
+            <img loading="lazy" src="screenshots/settings.png" width="812" height="655" decoding="async" alt="The Boot Time settings dialog">
+          </picture>
           <figcaption>Settings</figcaption>
         </figure>
       </div>
