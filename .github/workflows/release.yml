@@ -1,0 +1,45 @@
+# Publishes a GitHub release when a version tag is pushed:
+#   1. Date the version's section in CHANGELOG.md and set "Version" in package/metadata.json.
+#   2. git tag v1.2.3 && git push origin v1.2.3
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: Install gettext and zip
+        run: sudo apt-get update && sudo apt-get install -y gettext zip
+      - name: Check the tag, metadata.json and CHANGELOG.md agree
+        run: |
+          version=$(jq -r .KPlugin.Version package/metadata.json)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match Version $version in package/metadata.json."; exit 1
+          fi
+          heading=$(grep -m1 "^## \[$version\]" CHANGELOG.md || true)
+          case "$heading" in
+            "") echo "::error::CHANGELOG.md has no '## [$version]' section."; exit 1 ;;
+            *Unreleased*) echo "::error::Replace 'Unreleased' with the release date in CHANGELOG.md."; exit 1 ;;
+          esac
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Build the .plasmoid
+        run: make package
+      - name: Release notes from CHANGELOG.md
+        run: |
+          awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 { f = 1; next } /^## \[/ || /^\[[^]]+\]: / { f = 0 } f' \
+            CHANGELOG.md > notes.md
+          test -s notes.md
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "boot-time-$VERSION.plasmoid" --title "Boot Time $VERSION" --notes-file notes.md

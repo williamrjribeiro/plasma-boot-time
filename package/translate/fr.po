@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Boot Time 0.9.8\n"
 "Report-Msgid-Bugs-To: https://github.com/williamrjribeiro/plasma-boot-time/issues\n"
-"POT-Creation-Date: 2026-12-18 20:02+0000\n"
+"POT-Creation-Date: 2026-12-19 12:15+0000\n"
 "PO-Revision-Date: 2026-12-17 14:00+0000\n"
 "Last-Translator: Boot Time contributors\n"
 "Language-Team: French\n"
@@ -49,7 +49,7 @@ msgstr "Les temps de démarrage des services n'ont pas été enregistrés pour c
 #: contents/ui/BootList.qml contents/ui/ServiceWaterfall.qml
 msgctxt "@action:button"
 msgid "Retry"
-msgstr ""
+msgstr "Réessayer"
 
 #: contents/ui/BootList.qml contents/ui/main.qml
 msgid "Boot times are not available"
@@ -205,35 +205,35 @@ msgstr "%1 ms"
 
 #: contents/ui/main.qml
 msgid "systemctl was not found. Install systemd (for example: sudo pacman -S systemd) and restart your system."
-msgstr ""
+msgstr "systemctl est introuvable. Installez systemd (par exemple : sudo pacman -S systemd) puis redémarrez votre système."
 
 #: contents/ui/main.qml
 msgid "This system was not booted with systemd as init (PID 1). Boot Time requires systemd to read boot timestamps."
-msgstr ""
+msgstr "Ce système n'a pas été démarré avec systemd comme init (PID 1). Temps de démarrage a besoin de systemd pour lire les horodatages du démarrage."
 
 #: contents/ui/main.qml
 msgid "systemctl could not query systemd. Check that the system D-Bus is running, or test “systemctl show -p UserspaceTimestampMonotonic” in a terminal."
-msgstr ""
+msgstr "systemctl n'a pas pu interroger systemd. Vérifiez que le D-Bus système est en cours d'exécution, ou testez « systemctl show -p UserspaceTimestampMonotonic » dans un terminal."
 
 #: contents/ui/main.qml
 msgid "systemd did not report any boot timestamps. Check “systemctl status” in a terminal if this persists."
-msgstr ""
+msgstr "systemd n'a signalé aucun horodatage de démarrage. Si cela persiste, vérifiez « systemctl status » dans un terminal."
 
 #: contents/ui/main.qml
 msgid "systemd-analyze was not found. Install systemd (for example: sudo pacman -S systemd) or your distribution’s systemd-analyze package."
-msgstr ""
+msgstr "systemd-analyze est introuvable. Installez systemd (par exemple : sudo pacman -S systemd) ou le paquet systemd-analyze de votre distribution."
 
 #: contents/ui/main.qml
-msgid "systemd 250 or newer is required for JSON service timings. Check your version with “systemd-analyze --version”."
-msgstr ""
+msgid "systemd 253 or newer is required for JSON service timings. Check your version with “systemd-analyze --version”."
+msgstr "systemd 253 ou plus récent est requis pour les durées des services au format JSON. Vérifiez votre version avec « systemd-analyze --version »."
 
 #: contents/ui/main.qml
 msgid "systemd reports that startup has not finished yet. Run “systemctl list-jobs” in a terminal to see if a unit is still waiting."
-msgstr ""
+msgstr "systemd indique que le démarrage n'est pas encore terminé. Exécutez « systemctl list-jobs » dans un terminal pour voir si une unité est encore en attente."
 
 #: contents/ui/main.qml
 msgid "systemd-analyze plot failed. Run “systemd-analyze plot --json=short” in a terminal to inspect the error."
-msgstr ""
+msgstr "Échec de systemd-analyze plot. Exécutez « systemd-analyze plot --json=short » dans un terminal pour examiner l'erreur."
 
 #: contents/ui/main.qml contents/ui/ServiceWaterfall.qml
 msgid "Service timings are not available."
@@ -268,7 +268,7 @@ msgstr "Démarrage en cours…"
 
 #: contents/ui/ServiceWaterfall.qml
 msgid "Service start times appear once startup has finished. If this persists, run “systemctl list-jobs” to check for waiting units."
-msgstr ""
+msgstr "Les durées de démarrage des services apparaissent une fois le démarrage terminé. Si cela persiste, exécutez « systemctl list-jobs » pour vérifier les unités en attente."
 
 #: contents/ui/ServiceWaterfall.qml
 msgid "Reading service timings…"
@@ -351,11 +351,11 @@ msgstr "Les noms des services sont colorés selon l'étape du démarrage :"
 
 #: contents/ui/ServiceWaterfall.qml
 msgid "All services finished in under %1. Lower the threshold in widget settings to show them."
-msgstr ""
+msgstr "Tous les services ont terminé en moins de %1. Abaissez le seuil dans les paramètres du widget pour les afficher."
 
 #: contents/ui/ServiceWaterfall.qml
 msgid "No service timings were recorded for this boot."
-msgstr ""
+msgstr "Aucune durée de service n'a été enregistrée pour ce démarrage."
 
 #: contents/ui/ServiceWaterfall.qml
 msgid "Services shorter than %1 are hidden unless they are on the critical path."

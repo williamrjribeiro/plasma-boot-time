@@ -70,14 +70,14 @@ Most services are not on the critical path: they started alongside others and fi
 ## Requirements
 
 - KDE Plasma 6
-- `systemd` 250 or newer as PID 1 (provides both `systemctl` and `systemd-analyze`; installed by default on Arch Linux and Garuda Linux: `sudo pacman -S systemd`)
+- `systemd` 253 or newer as PID 1 (provides both `systemctl` and `systemd-analyze`; installed by default on Arch Linux and Garuda Linux: `sudo pacman -S systemd`)
 - UEFI firmware with GRUB or `systemd-boot` to see the Firmware and Bootloader stages. On Legacy BIOS, VMs or other bootloaders those two stages are hidden.
 
 ## Troubleshooting & system setup
 
 - **`systemctl` or `systemd-analyze` not found:** Both tools come from the `systemd` package on Arch/Garuda (`sudo pacman -S systemd`). On some other distributions `systemd-analyze` is packaged separately. Click **Retry** (or press `F5`) once installed.
 - **Not booted with systemd:** The widget reads timestamps from systemd's manager (`[ -d /run/systemd/system ]`). Systems using non-systemd init (such as OpenRC or runit) or unbooted containers cannot provide these timings.
-- **Older `systemd` (< 250):** The service waterfall uses `systemd-analyze plot --json=short`, introduced in systemd 250. Check your version with `systemd-analyze --version`.
+- **Older `systemd` (< 253):** The service waterfall uses `systemd-analyze plot --json=short`, introduced in systemd 253 (RHEL 9 backports it to its systemd 252). Check your version with `systemd-analyze --version`.
 - **Firmware and Bootloader stages are missing:** systemd reads firmware and bootloader timings from UEFI EFI variables populated by the bootloader (`systemd-boot` sets them automatically; GRUB requires UEFI mode and EFI boot-time support). Check what systemd sees with:
   ```sh
   systemctl show -p FirmwareTimestampMonotonic -p LoaderTimestampMonotonic
@@ -97,8 +97,16 @@ Most services are not on the critical path: they started alongside others and fi
 
 ## Install
 
+Download `boot-time-<version>.plasmoid` from the [latest release](https://github.com/williamrjribeiro/plasma-boot-time/releases/latest) and install it:
+
 ```sh
-git clone <this repository>
+kpackagetool6 -t Plasma/Applet -i boot-time-1.0.0.plasmoid
+```
+
+Or from source:
+
+```sh
+git clone https://github.com/williamrjribeiro/plasma-boot-time.git
 cd plasma-boot-time
 make install
 ```
@@ -106,6 +114,8 @@ make install
 Then right-click the desktop, choose **Add or Manage Widgets**, and drag **Boot Time** onto the desktop or a panel.
 
 To remove it: `make uninstall`.
+
+What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 ## Copy a boot report
 

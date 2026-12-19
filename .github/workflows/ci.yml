@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: Install gettext and zip
+        run: sudo apt-get update && sudo apt-get install -y gettext zip
+      - name: Unit tests
+        run: make test
+      - name: Translation template is up to date
+        run: |
+          make pot
+          git diff --exit-code package/translate || { echo "::error::Run 'make pot' and commit the result."; exit 1; }
+      - name: Build the .plasmoid
+        run: make package

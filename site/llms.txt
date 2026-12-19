@@ -8,12 +8,12 @@
 - A service waterfall, read like a browser's Network tab: one row per stage and per systemd unit on a shared time axis. Units on the critical path (`systemd-analyze critical-chain`) are solid and bold.
 - The last five boots on one scale, to spot when an update made booting slower.
 - Copy Boot Report: a Markdown report with all timings in one CSV block, for a bug report, a spreadsheet or an AI assistant. It is written only to the clipboard; nothing is sent anywhere.
-- Error messages that say what to install or check when `systemctl` or `systemd-analyze` is missing, systemd is older than 250, or startup has not finished.
+- Error messages that say what to install or check when `systemctl` or `systemd-analyze` is missing, systemd is older than 253, or startup has not finished.
 
 ## Requirements
 
 - KDE Plasma 6
-- systemd 250 or newer as PID 1 (`systemctl`, `systemd-analyze`)
+- systemd 253 or newer as PID 1 (`systemctl`, `systemd-analyze`)
 - UEFI with GRUB or systemd-boot to see the Firmware and Bootloader stages
 
 ## Install

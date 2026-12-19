@@ -24,6 +24,8 @@
     "Name[fr]": "Temps de démarrage",
     "Name[pt]": "Tempo de arranque",
     "Name[pt_BR]": "Tempo de inicialização",
-    "Version": "0.9.8"
+    "Version": "1.0.0",
+    "Website": "https://williamrjribeiro.github.io/plasma-boot-time/",
+    "BugReportUrl": "https://github.com/williamrjribeiro/plasma-boot-time/issues"
   }
 }

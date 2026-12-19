@@ -149,7 +149,7 @@ PlasmoidItem {
         return i18n("systemd-analyze was not found. Install systemd (for example: sudo pacman -S systemd) or your distribution’s systemd-analyze package.");
       }
       if (code === "old-systemd") {
-        return i18n("systemd 250 or newer is required for JSON service timings. Check your version with “systemd-analyze --version”.");
+        return i18n("systemd 253 or newer is required for JSON service timings. Check your version with “systemd-analyze --version”.");
       }
       if (code === "boot-not-finished") {
         return i18n("systemd reports that startup has not finished yet. Run “systemctl list-jobs” in a terminal to see if a unit is still waiting.");
