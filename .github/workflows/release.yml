@@ -1,60 +1,69 @@
-# Publishes a GitHub release when a version tag is pushed:
-#   1. Date the version's section in CHANGELOG.md and set "Version" in package/metadata.json.
-#   2. git tag v1.2.3 && git push origin v1.2.3
 name: Release
 
+# release-please keeps a release pull request up to date from the Conventional
+# Commits on main. Merging it tags v<version> and publishes the GitHub release;
+# the steps below then attach the .plasmoid and add the install steps.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
 
 permissions:
   contents: write
+  pull-requests: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - id: release
+        uses: googleapis/release-please-action@v5
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+      - if: steps.release.outputs.release_created
+        uses: actions/checkout@v4
+      - if: steps.release.outputs.release_created
+        uses: actions/setup-node@v4
         with:
           node-version: lts/*
       - name: Install gettext and zip
+        if: steps.release.outputs.release_created
         run: sudo apt-get update && sudo apt-get install -y gettext zip
-      - name: Check the tag, metadata.json and CHANGELOG.md agree
-        run: |
-          version=$(jq -r .KPlugin.Version package/metadata.json)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match Version $version in package/metadata.json."; exit 1
-          fi
-          heading=$(grep -m1 "^## \[$version\]" CHANGELOG.md || true)
-          case "$heading" in
-            "") echo "::error::CHANGELOG.md has no '## [$version]' section."; exit 1 ;;
-            *Unreleased*) echo "::error::Replace 'Unreleased' with the release date in CHANGELOG.md."; exit 1 ;;
-          esac
-          echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: Build the .plasmoid
-        run: make package
-      - name: Release notes from CHANGELOG.md
+        if: steps.release.outputs.release_created
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
         run: |
-          awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 { f = 1; next } /^## \[/ || /^\[[^]]+\]: / { f = 0 } f' \
-            CHANGELOG.md > notes.md
-          test -s notes.md
-          sum=$(sha256sum "boot-time-$VERSION.plasmoid" | cut -d' ' -f1)
+          test "$(jq -r .KPlugin.Version package/metadata.json)" = "$VERSION" \
+            || { echo "::error::package/metadata.json does not say $VERSION"; exit 1; }
+          make package
+      - name: Attach the .plasmoid and add the install steps
+        if: steps.release.outputs.release_created
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          file="boot-time-$VERSION.plasmoid"
+          gh release upload "$TAG" "$file" --clobber
+          gh release view "$TAG" --json body --jq .body > notes.md
+          sum=$(sha256sum "$file" | cut -d' ' -f1)
           cat >> notes.md <<EOF
 
           ### Install
 
-          Download \`boot-time-$VERSION.plasmoid\` below, then run:
+          Download \`$file\` below, then run:
 
           \`\`\`sh
-          kpackagetool6 -t Plasma/Applet -i boot-time-$VERSION.plasmoid
+          kpackagetool6 -t Plasma/Applet -i $file
           \`\`\`
 
           Then right-click the desktop or a panel, choose **Add or Manage Widgets**, and search for **Boot Time**. To update an installed copy, use \`-u\` instead of \`-i\`.
 
-          SHA-256 of \`boot-time-$VERSION.plasmoid\`: \`$sum\`
+          SHA-256 of \`$file\`: \`$sum\`
           EOF
-      - name: Publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "boot-time-$VERSION.plasmoid" --title "Boot Time $VERSION" --notes-file notes.md
+          gh release edit "$TAG" --title "Boot Time $VERSION" --notes-file notes.md

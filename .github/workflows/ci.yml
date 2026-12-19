@@ -22,9 +22,10 @@ jobs:
         run: make test
       - name: Translation template is up to date
         # Compares the set of strings, not the file text: gettext versions
-        # order the extracted strings differently.
+        # order the extracted strings differently. The header's version and
+        # date are ignored, because release pull requests bump the version.
         run: |
-          norm() { msgcat --sort-output --no-location --width=400 "$1" | grep -v POT-Creation-Date; }
+          norm() { msgcat --sort-output --no-location --width=400 "$1" | grep -vE '^"(POT-Creation-Date|Project-Id-Version):'; }
           norm package/translate/template.pot > "$RUNNER_TEMP/committed.pot"
           make pot
           norm package/translate/template.pot | diff -u "$RUNNER_TEMP/committed.pot" - || { echo "::error::Run 'make pot' and commit the result."; exit 1; }

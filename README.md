@@ -99,9 +99,11 @@ Most services are not on the critical path: they started alongside others and fi
 
 Download `boot-time-<version>.plasmoid` from the [latest release](https://github.com/williamrjribeiro/plasma-boot-time/releases/latest) and install it:
 
+<!-- x-release-please-start-version -->
 ```sh
 kpackagetool6 -t Plasma/Applet -i boot-time-1.0.1.plasmoid
 ```
+<!-- x-release-please-end -->
 
 Or from source:
 
@@ -167,6 +169,16 @@ make package    # build the .plasmoid file for the KDE Store
 - `docs/sample-report.md`: the reference boot report. A test compares `buildReport()` with it. After a deliberate format change, bump `REPORT_FORMAT` in `boottime.js` and run `UPDATE_SAMPLE=1 make test`.
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/#summary), as in Garuda Linux's projects. Code style is in `.editorconfig`.
+
+### Releasing
+
+Releases are automated with [release-please](https://github.com/googleapis/release-please) (`.github/workflows/release.yml`):
+
+1. Every push to `main` updates an open pull request named `chore(main): release <version>`. It bumps the version in `package/metadata.json`, `site/index.html` and `README.md`, and adds a `CHANGELOG.md` section built from the commit messages.
+2. The commit type picks the version: `fix:` and `perf:` give a patch release, `feat:` a minor one, and `feat!:` or a `BREAKING CHANGE:` footer a major one. `docs:`, `chore:`, `ci:`, `test:` and `refactor:` commits do not start a release and stay out of the changelog.
+3. Merge that pull request to release. The workflow tags `v<version>`, publishes the GitHub release with the changelog section, builds the `.plasmoid`, attaches it and adds the install steps and its SHA-256 to the notes.
+
+To release a specific version, add a `Release-As: 2.0.0` footer to a commit.
 
 ## License
 

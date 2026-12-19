@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Boot Time. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The release workflow publishes the section that matches the tag as the GitHub release notes.
+All notable changes to Boot Time. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). [release-please](https://github.com/googleapis/release-please) writes new sections from the Conventional Commit messages; see "Releasing" in the README.
 
 ## [1.0.1] - 2026-12-19
 
