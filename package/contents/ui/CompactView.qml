@@ -48,7 +48,8 @@ MouseArea {
   Rectangle {
     anchors.fill: parent
     visible: compact.activeFocus
-    radius: Kirigami.Units.cornerRadius
+    // Units.cornerRadius arrived in Kirigami 6.2; Plasma 6.0 and 6.1 fall back.
+    radius: Kirigami.Units.cornerRadius ?? Kirigami.Units.smallSpacing
     color: "transparent"
     border.width: 1
     border.color: Kirigami.Theme.focusColor

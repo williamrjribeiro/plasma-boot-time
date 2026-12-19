@@ -12,7 +12,7 @@
 
 ## Requirements
 
-- KDE Plasma 6
+- KDE Plasma 6 (tested on 6.8). Not for Plasma 5 (Kubuntu 24.04 and older).
 - systemd 253 or newer as PID 1 (`systemctl`, `systemd-analyze`)
 - UEFI with GRUB or systemd-boot to see the Firmware and Bootloader stages
 

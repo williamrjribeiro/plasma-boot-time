@@ -20,7 +20,7 @@ The first public release.
 
 ### Requirements
 
-- KDE Plasma 6
+- KDE Plasma 6 (tested on 6.8); not Plasma 5
 - systemd 253 or newer, for the service waterfall
 - UEFI with GRUB or systemd-boot, for the Firmware and Bootloader stages
 

@@ -69,7 +69,7 @@ Most services are not on the critical path: they started alongside others and fi
 
 ## Requirements
 
-- KDE Plasma 6
+- KDE Plasma 6 (tested on 6.8). It does not work on Plasma 5, such as Kubuntu 24.04 and older.
 - `systemd` 253 or newer as PID 1 (provides both `systemctl` and `systemd-analyze`; installed by default on Arch Linux and Garuda Linux: `sudo pacman -S systemd`)
 - UEFI firmware with GRUB or `systemd-boot` to see the Firmware and Bootloader stages. On Legacy BIOS, VMs or other bootloaders those two stages are hidden.
 
