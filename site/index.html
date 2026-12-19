@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Boot Time – See where your Linux boot time goes</title>
+  <meta name="description" content="Boot Time is a KDE Plasma 6 widget that shows where your Linux boot time goes: boot stages, a service waterfall with the critical path, and history of recent boots.">
+  <link rel="canonical" href="https://williamrjribeiro.github.io/plasma-boot-time/">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="author" content="William R. J. Ribeiro">
+  <meta name="theme-color" content="#f7f9fc" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#12161c" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Boot Time">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Boot Time – See where your Linux boot time goes">
+  <meta property="og:description" content="A KDE Plasma 6 widget for Garuda Linux and other Arch-based systems: boot stages, service waterfall and boot history.">
+  <meta property="og:url" content="https://williamrjribeiro.github.io/plasma-boot-time/">
+  <meta property="og:image" content="https://williamrjribeiro.github.io/plasma-boot-time/screenshots/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Boot Time widget showing a 48.6 second boot next to a 6.3 second boot">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Boot Time – See where your Linux boot time goes">
+  <meta name="twitter:description" content="A KDE Plasma 6 widget that shows where your Linux boot time goes: stages, service waterfall, critical path and history.">
+  <meta name="twitter:image" content="https://williamrjribeiro.github.io/plasma-boot-time/screenshots/og-image.png">
+  <meta name="twitter:image:alt" content="Boot Time widget showing a 48.6 second boot next to a 6.3 second boot">
+  <link rel="alternate" type="text/markdown" href="llms.txt" title="Boot Time summary for AI agents">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Boot Time",
+    "description": "A KDE Plasma 6 desktop widget that shows how long your Linux computer took to boot, split into firmware, bootloader, kernel, early boot and system startup, with a systemd service waterfall, the critical path and the last five boots.",
+    "url": "https://williamrjribeiro.github.io/plasma-boot-time/",
+    "applicationCategory": "UtilitiesApplication",
+    "applicationSubCategory": "KDE Plasma widget",
+    "operatingSystem": "Linux (KDE Plasma 6, systemd 250 or newer)",
+    "softwareVersion": "0.9.8",
+    "license": "https://spdx.org/licenses/GPL-3.0-or-later.html",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "downloadUrl": "https://github.com/williamrjribeiro/plasma-boot-time/releases",
+    "releaseNotes": "https://github.com/williamrjribeiro/plasma-boot-time/releases",
+    "codeRepository": "https://github.com/williamrjribeiro/plasma-boot-time",
+    "screenshot": ["https://williamrjribeiro.github.io/plasma-boot-time/screenshots/list-slow.png", "https://williamrjribeiro.github.io/plasma-boot-time/screenshots/detail-slow.png", "https://williamrjribeiro.github.io/plasma-boot-time/screenshots/detail-fast.png"],
+    "author": { "@type": "Person", "name": "William R. J. Ribeiro", "url": "https://github.com/williamrjribeiro" }
+  }
+  </script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='18' r='11' fill='none' stroke='%23338ced' stroke-width='3'/%3E%3Cpath d='M16 18V11M13 3h6' stroke='%23338ced' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Boot Time</h1>
+    <p class="tagline">See where your Linux boot time goes.</p>
+    <p class="sub">A KDE Plasma 6 widget for Garuda Linux and other Arch-based systems.</p>
+    <div class="buttons">
+      <a class="btn primary" href="https://github.com/williamrjribeiro/plasma-boot-time">Get it on GitHub</a>
+      <a class="btn" href="https://github.com/williamrjribeiro/plasma-boot-time/releases">Release notes</a>
+    </div>
+    <figure class="hero">
+      <img fetchpriority="high" src="screenshots/list-slow.png" width="305" height="374" decoding="async" alt="The Boot Time widget listing the last five boots, the most recent one slow, each with a bar split into boot stages">
+    </figure>
+  </header>
+
+  <main>
+    <section aria-labelledby="compare">
+      <h2 id="compare">Slow boot vs fast boot</h2>
+      <div class="pair">
+        <figure>
+          <img loading="lazy" src="screenshots/detail-slow.png" width="320" height="1024" decoding="async" alt="Boot Time detail view of a slow boot with a service waterfall and a highlighted critical path">
+          <figcaption>A 48.6 s boot: a 5 s GRUB menu timeout, udev waiting for devices to settle, and NetworkManager-wait-online holding up the login screen for 18 s, all on the critical path.</figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="screenshots/detail-fast.png" width="320" height="796" decoding="async" alt="Boot Time detail view of a fast boot with a short service waterfall">
+          <figcaption>A 6.3 s boot on systemd-boot with no menu timeout; nothing waits on the network.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section aria-labelledby="shows">
+      <h2 id="shows">What it shows</h2>
+      <ul class="features">
+        <li><strong>Boot stages</strong>Your boot split into Firmware, Bootloader, Kernel, Early boot and System startup, on one bar.</li>
+        <li><strong>Service waterfall</strong>Every service on a timeline, like a browser's Network tab, with the critical path highlighted.</li>
+        <li><strong>Boot history</strong>The last five boots on one scale, so you can spot when an update made booting slower.</li>
+        <li><strong>Copy Boot Report</strong>Markdown and CSV, ready to paste into a bug report or an AI assistant. It stays on your computer.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="history">
+      <h2 id="history">History</h2>
+      <div class="pair">
+        <figure>
+          <img loading="lazy" src="screenshots/list-regression.png" width="305" height="374" decoding="async" alt="Boot Time list where the newest boot is much longer than the four before it">
+          <figcaption>The current boot took 48.6 s; the four before it took about 6.4 s. An update made booting slower.</figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="screenshots/list-fast.png" width="304" height="374" decoding="async" alt="Boot Time list after the fix, with the newest boot short again and two slow boots still listed">
+          <figcaption>After the fix: back to 6.3 s, with the two slow boots still in the list.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section aria-labelledby="missing">
+      <h2 id="missing">When something is missing</h2>
+      <div class="pair">
+        <figure>
+          <img loading="lazy" src="screenshots/error-boot.png" width="294" height="283" decoding="async" alt="Boot Time showing a message that systemctl was not found, with a Retry button">
+          <figcaption>systemctl not found: the widget says what to install and offers Retry.</figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="screenshots/error-services.png" width="320" height="367" decoding="async" alt="Boot Time showing boot stages and a service chart message about needing a newer systemd">
+          <figcaption>systemd older than 250: the stages still show; the service chart explains what it needs.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section aria-labelledby="look">
+      <h2 id="look">Light theme and settings</h2>
+      <div class="pair">
+        <figure>
+          <img loading="lazy" src="screenshots/list-light.png" width="304" height="398" decoding="async" alt="The Boot Time widget using a light Plasma theme">
+          <figcaption>Follows your Plasma theme, light or dark.</figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="screenshots/settings.png" width="812" height="655" decoding="async" alt="The Boot Time settings dialog">
+          <figcaption>Settings</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="install" aria-labelledby="install">
+      <h2 id="install">Install</h2>
+      <pre><code>git clone https://github.com/williamrjribeiro/plasma-boot-time.git
+cd plasma-boot-time
+make install</code></pre>
+      <p>Then right-click the desktop → Add or Manage Widgets → drag Boot Time onto the desktop or a panel.</p>
+      <p class="small">Requirements: KDE Plasma 6, systemd 250+, UEFI with GRUB or systemd-boot for the Firmware and Bootloader stages.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Licensed GPL-3.0-or-later.</p>
+    <p>
+      <a href="https://github.com/williamrjribeiro/plasma-boot-time">Source</a> ·
+      <a href="https://github.com/williamrjribeiro/plasma-boot-time/releases">Release notes</a> ·
+      <a href="https://github.com/williamrjribeiro/plasma-boot-time/issues">Issues</a>
+    </p>
+    <p>Screenshots use sample data.</p>
+  </footer>
+</body>
+</html>

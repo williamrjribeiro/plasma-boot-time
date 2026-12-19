@@ -1,0 +1,78 @@
+:root {
+  --accent: #338ced;
+  --bg: #f7f9fc;
+  --surface: #fff;
+  --text: #1c2430;
+  --muted: #566274;
+  --border: #dde3ec;
+  --shadow: 0 6px 24px rgb(20 40 80 / .14);
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #5aa5f5;
+    --bg: #12161c;
+    --surface: #1a2029;
+    --text: #e6eaf0;
+    --muted: #9aa6b6;
+    --border: #2a3340;
+    --shadow: 0 6px 24px rgb(0 0 0 / .5);
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 1rem/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+a { color: var(--accent); }
+header, main, footer { width: min(100% - 2rem, 62rem); margin-inline: auto; }
+header { text-align: center; padding-block: clamp(2.5rem, 8vw, 5rem) 1rem; }
+h1 { font-size: clamp(2.2rem, 8vw, 3.5rem); margin: 0; line-height: 1.1; }
+.tagline { font-size: clamp(1.15rem, 4vw, 1.6rem); margin: .6rem 0 .3rem; }
+.sub { color: var(--muted); margin: 0 0 1.5rem; }
+.buttons { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: center; }
+.btn {
+  padding: .65rem 1.2rem;
+  border: 2px solid var(--accent);
+  border-radius: .5rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--accent);
+}
+.btn.primary { background: var(--accent); color: #fff; }
+.btn:hover, .btn:focus-visible { filter: brightness(1.1); outline-offset: 3px; }
+section { padding-block: clamp(1.5rem, 5vw, 3rem); }
+h2 { font-size: clamp(1.4rem, 4vw, 1.9rem); margin: 0 0 1rem; text-align: center; }
+.hero { margin: 1.5rem 0 0; }
+.hero img { width: min(100%, 24rem); }
+figure { margin: 0; text-align: center; }
+figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  background: var(--surface);
+}
+figcaption { color: var(--muted); font-size: .95rem; margin: .8rem auto 0; max-width: 30rem; }
+.pair { display: grid; gap: 2rem; grid-template-columns: 1fr; align-items: start; }
+@media (min-width: 48rem) { .pair { grid-template-columns: 1fr 1fr; gap: 2.5rem; } }
+.features { display: grid; gap: 1rem; padding: 0; list-style: none; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+.features li { background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; padding: 1rem 1.2rem; }
+.features strong { display: block; margin-bottom: .25rem; }
+.lead { text-align: center; color: var(--muted); max-width: 40rem; margin: 0 auto 2rem; }
+pre {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  padding: 1rem;
+  overflow-x: auto;
+  font-size: .9rem;
+}
+.install { max-width: 42rem; margin-inline: auto; }
+.small { font-size: .9rem; color: var(--muted); }
+footer { border-top: 1px solid var(--border); padding-block: 2rem 3rem; text-align: center; color: var(--muted); font-size: .9rem; }
+footer p { margin: .4rem 0; }

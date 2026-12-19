@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://williamrjribeiro.github.io/plasma-boot-time/sitemap.xml

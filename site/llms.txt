@@ -1,0 +1,34 @@
+# Boot Time
+
+> Boot Time is a free, open-source (GPL-3.0-or-later) KDE Plasma 6 desktop widget for Garuda Linux and other Arch-based systems. It shows how long the computer took to boot, split into stages, which systemd services held up the login screen, and how the last five boots compare.
+
+## What it shows
+
+- Time to the login screen, from power on, split into five stages on one bar: Firmware (UEFI/BIOS), Bootloader (GRUB or systemd-boot), Kernel, Early boot (initramfs) and System startup (systemd until the login screen).
+- A service waterfall, read like a browser's Network tab: one row per stage and per systemd unit on a shared time axis. Units on the critical path (`systemd-analyze critical-chain`) are solid and bold.
+- The last five boots on one scale, to spot when an update made booting slower.
+- Copy Boot Report: a Markdown report with all timings in one CSV block, for a bug report, a spreadsheet or an AI assistant. It is written only to the clipboard; nothing is sent anywhere.
+- Error messages that say what to install or check when `systemctl` or `systemd-analyze` is missing, systemd is older than 250, or startup has not finished.
+
+## Requirements
+
+- KDE Plasma 6
+- systemd 250 or newer as PID 1 (`systemctl`, `systemd-analyze`)
+- UEFI with GRUB or systemd-boot to see the Firmware and Bootloader stages
+
+## Install
+
+```sh
+git clone https://github.com/williamrjribeiro/plasma-boot-time.git
+cd plasma-boot-time
+make install
+```
+
+Then right-click the desktop, choose Add or Manage Widgets, and drag Boot Time onto the desktop or a panel. Remove it with `make uninstall`.
+
+## Links
+
+- [Website](https://williamrjribeiro.github.io/plasma-boot-time/): screenshots of slow and fast boots, history and error screens (sample data)
+- [Source code](https://github.com/williamrjribeiro/plasma-boot-time): README with full documentation and troubleshooting
+- [Release notes](https://github.com/williamrjribeiro/plasma-boot-time/releases)
+- [Issues](https://github.com/williamrjribeiro/plasma-boot-time/issues)
