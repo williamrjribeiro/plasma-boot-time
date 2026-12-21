@@ -18,6 +18,10 @@
 
 ## Install
 
+From Plasma: right-click the desktop, choose Add or Manage Widgets, then Get New Widgets → Download New Plasma Widgets, search for "Boot Time" and click Install. Store page: https://store.kde.org/p/2384996/
+
+From source:
+
 ```sh
 git clone https://github.com/williamrjribeiro/plasma-boot-time.git
 cd plasma-boot-time
@@ -29,6 +33,7 @@ Then right-click the desktop, choose Add or Manage Widgets, and drag Boot Time o
 ## Links
 
 - [Website](https://williamrjribeiro.github.io/plasma-boot-time/): screenshots of slow and fast boots, history and error screens (sample data)
+- [KDE Store](https://store.kde.org/p/2384996/): install page
 - [Source code](https://github.com/williamrjribeiro/plasma-boot-time): README with full documentation and troubleshooting
 - [Release notes](https://github.com/williamrjribeiro/plasma-boot-time/releases)
 - [Issues](https://github.com/williamrjribeiro/plasma-boot-time/issues)

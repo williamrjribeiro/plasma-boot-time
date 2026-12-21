@@ -97,7 +97,9 @@ Most services are not on the critical path: they started alongside others and fi
 
 ## Install
 
-Download `boot-time-<version>.plasmoid` from the [latest release](https://github.com/williamrjribeiro/plasma-boot-time/releases/latest) and install it:
+From Plasma: right-click the desktop, choose **Add or Manage Widgets**, then **Get New Widgets** → **Download New Plasma Widgets**, search for **Boot Time** and click **Install**. Its page on the KDE Store: <https://store.kde.org/p/2384996/>.
+
+Or download `boot-time-<version>.plasmoid` from the [latest release](https://github.com/williamrjribeiro/plasma-boot-time/releases/latest) and install it:
 
 <!-- x-release-please-start-version -->
 ```sh
